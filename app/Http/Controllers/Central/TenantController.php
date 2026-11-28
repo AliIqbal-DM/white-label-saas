@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Central;
 
+use App\Actions\Tenants\DeleteTenant;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Central\DeleteTenantRequest;
 use App\Http\Requests\Central\IndexTenantsRequest;
 use App\Http\Requests\Central\UpdateTenantRequest;
 use App\Models\CentralAdmin;
@@ -11,6 +13,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -94,6 +97,25 @@ class TenantController extends Controller
         return redirect()
             ->route('central.tenants.show', $tenant)
             ->with('success', 'Tenant updated.');
+    }
+
+    public function destroy(DeleteTenantRequest $request, Tenant $tenant, DeleteTenant $deleteTenant): RedirectResponse
+    {
+        $this->authorize('delete', $tenant);
+
+        try {
+            $deleteTenant($tenant, $request->validated('name'));
+        } catch (ValidationException $exception) {
+            $message = $exception->errors()['name'][0];
+
+            return back()
+                ->withErrors($exception->errors())
+                ->with('error', $message);
+        }
+
+        return redirect()
+            ->route('central.tenants.index')
+            ->with('success', 'Tenant deleted.');
     }
 
     /**

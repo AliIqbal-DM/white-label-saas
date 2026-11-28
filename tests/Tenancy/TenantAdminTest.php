@@ -6,8 +6,11 @@ use App\Actions\Tenants\AddDomain;
 use App\Enums\CentralRole;
 use App\Enums\TenantStatus;
 use App\Models\CentralAdmin;
+use App\Models\Tenant;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
+use RuntimeException;
 
 class TenantAdminTest extends TenantTestCase
 {
@@ -335,6 +338,77 @@ class TenantAdminTest extends TenantTestCase
         $tenant->refresh();
         $this->assertTrue($tenant->isActive());
         $this->assertNull($tenant->suspended_at);
+    }
+
+    public function test_guests_are_redirected_from_deleting_a_tenant(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test');
+
+        $this->delete(route('central.tenants.destroy', $tenant), [
+            'name' => 'acme',
+        ])->assertRedirect(route('central.login'));
+
+        $this->assertNotNull(Tenant::query()->find('acme'));
+    }
+
+    public function test_support_cannot_delete_a_tenant(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test');
+        $tenant->update(['name' => 'Acme Industries']);
+
+        $this->actingAs($this->admin(CentralRole::Support), 'central')
+            ->delete(route('central.tenants.destroy', $tenant), [
+                'name' => 'Acme Industries',
+            ])
+            ->assertForbidden();
+
+        $this->assertNotNull(Tenant::query()->find('acme'));
+    }
+
+    public function test_deleting_a_tenant_requires_the_exact_name(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test');
+        $tenant->update(['name' => 'Acme Industries']);
+        $database = $tenant->database()->getName();
+
+        $admin = $this->admin(CentralRole::SuperAdmin);
+
+        $this->actingAs($admin, 'central')
+            ->followingRedirects()
+            ->from(route('central.tenants.show', $tenant))
+            ->delete(route('central.tenants.destroy', $tenant), [
+                'name' => 'acme',
+            ])
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Central/Tenants/Show')
+                ->where('errors.name', 'Type the tenant name exactly to confirm deletion.')
+                ->where('flash.error', 'Type the tenant name exactly to confirm deletion.'));
+
+        $this->assertNotNull(Tenant::query()->find('acme'));
+        $this->assertTrue($this->databaseExists($database));
+
+        $this->actingAs($admin, 'central')
+            ->delete(route('central.tenants.destroy', $tenant), [
+                'name' => 'Acme Industries',
+            ])
+            ->assertRedirect(route('central.tenants.index'))
+            ->assertSessionHas('success', 'Tenant deleted.');
+
+        $this->assertNull(Tenant::query()->find('acme'));
+        $this->assertFalse($this->databaseExists($database));
+    }
+
+    private function databaseExists(string $database): bool
+    {
+        if (! str_starts_with($database, 'wl_test_')) {
+            throw new RuntimeException("Refusing to inspect database [{$database}].");
+        }
+
+        return DB::selectOne(
+            'select SCHEMA_NAME from information_schema.SCHEMATA where SCHEMA_NAME = ?',
+            [$database],
+        ) !== null;
     }
 
     private function admin(CentralRole $role): CentralAdmin

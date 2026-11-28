@@ -1,7 +1,30 @@
+import DangerButton from '@/Components/DangerButton';
+import InputError from '@/Components/InputError';
+import InputLabel from '@/Components/InputLabel';
+import Modal from '@/Components/Modal';
+import SecondaryButton from '@/Components/SecondaryButton';
+import TextInput from '@/Components/TextInput';
 import CentralLayout from '@/Layouts/CentralLayout';
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 
 export default function Show({ tenant, abilities }) {
+    const { errors } = usePage().props;
+    const [confirmingDelete, setConfirmingDelete] = useState(
+        Boolean(errors.name),
+    );
+    const deleteForm = useForm({
+        name: '',
+    });
+
+    const deleteTenant = (event) => {
+        event.preventDefault();
+
+        deleteForm.delete(route('central.tenants.destroy', tenant.id));
+    };
+
+    const nameError = deleteForm.errors.name || errors.name;
+
     return (
         <CentralLayout
             header={
@@ -56,6 +79,16 @@ export default function Show({ tenant, abilities }) {
                                     Reactivate
                                 </button>
                             )}
+
+                        {abilities.delete && (
+                            <button
+                                type="button"
+                                onClick={() => setConfirmingDelete(true)}
+                                className="inline-flex items-center rounded-md border border-transparent bg-red-600 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-white hover:bg-red-500"
+                            >
+                                Delete
+                            </button>
+                        )}
                     </div>
                 </div>
             }
@@ -128,6 +161,57 @@ export default function Show({ tenant, abilities }) {
                     </Link>
                 </div>
             </div>
+
+            <Modal
+                show={confirmingDelete}
+                onClose={() => setConfirmingDelete(false)}
+            >
+                <form onSubmit={deleteTenant} className="p-6">
+                    <h2 className="text-lg font-medium text-gray-900">
+                        Delete {tenant.name}
+                    </h2>
+
+                    <p className="mt-2 text-sm text-gray-600">
+                        Type{' '}
+                        <span className="font-medium text-gray-900">
+                            {tenant.name}
+                        </span>{' '}
+                        to confirm. This drops the tenant database.
+                    </p>
+
+                    <div className="mt-4">
+                        <InputLabel
+                            htmlFor="confirmation"
+                            value="Tenant name"
+                        />
+
+                        <TextInput
+                            id="confirmation"
+                            value={deleteForm.data.name}
+                            onChange={(event) =>
+                                deleteForm.setData('name', event.target.value)
+                            }
+                            className="mt-1 block w-full"
+                            placeholder={tenant.name}
+                            isFocused
+                        />
+
+                        <InputError message={nameError} className="mt-2" />
+                    </div>
+
+                    <div className="mt-6 flex justify-end gap-3">
+                        <SecondaryButton
+                            onClick={() => setConfirmingDelete(false)}
+                        >
+                            Cancel
+                        </SecondaryButton>
+
+                        <DangerButton disabled={deleteForm.processing}>
+                            Delete
+                        </DangerButton>
+                    </div>
+                </form>
+            </Modal>
         </CentralLayout>
     );
 }
