@@ -1,5 +1,8 @@
 <?php
 
+use App\Models\CentralAdmin;
+use App\Models\User;
+
 return [
 
     /*
@@ -14,8 +17,8 @@ return [
     */
 
     'defaults' => [
-        'guard' => env('AUTH_GUARD', 'web'),
-        'passwords' => env('AUTH_PASSWORD_BROKER', 'users'),
+        'guard' => 'central',
+        'passwords' => 'central_admins',
     ],
 
     /*
@@ -36,9 +39,14 @@ return [
     */
 
     'guards' => [
-        'web' => [
+        'central' => [
             'driver' => 'session',
-            'provider' => 'users',
+            'provider' => 'central_admins',
+        ],
+
+        'tenant' => [
+            'driver' => 'session',
+            'provider' => 'tenant_users',
         ],
     ],
 
@@ -60,15 +68,15 @@ return [
     */
 
     'providers' => [
-        'users' => [
+        'central_admins' => [
             'driver' => 'eloquent',
-            'model' => env('AUTH_MODEL', App\Models\User::class),
+            'model' => CentralAdmin::class,
         ],
 
-        // 'users' => [
-        //     'driver' => 'database',
-        //     'table' => 'users',
-        // ],
+        'tenant_users' => [
+            'driver' => 'eloquent',
+            'model' => User::class,
+        ],
     ],
 
     /*
@@ -91,9 +99,16 @@ return [
     */
 
     'passwords' => [
-        'users' => [
-            'provider' => 'users',
-            'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
+        'central_admins' => [
+            'provider' => 'central_admins',
+            'table' => 'password_reset_tokens',
+            'expire' => 60,
+            'throttle' => 60,
+        ],
+
+        'tenant_users' => [
+            'provider' => 'tenant_users',
+            'table' => 'password_reset_tokens',
             'expire' => 60,
             'throttle' => 60,
         ],

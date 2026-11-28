@@ -21,5 +21,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Vite::prefetch(concurrency: 3);
+
+        // The Sanctum package config still names the removed web guard.
+        config()->set('sanctum.guard', []);
     }
 }
