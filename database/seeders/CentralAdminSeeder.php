@@ -21,5 +21,14 @@ class CentralAdminSeeder extends Seeder
                 'role' => CentralRole::SuperAdmin,
             ],
         );
+
+        CentralAdmin::query()->updateOrCreate(
+            ['email' => 'support@platform.test'],
+            [
+                'name' => 'Platform Support',
+                'password' => 'password',
+                'role' => CentralRole::Support,
+            ],
+        );
     }
 }
