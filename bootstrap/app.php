@@ -24,6 +24,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->web(append: [
+            \App\Http\Middleware\HandleInertiaRequests::class,
+            \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
+        ]);
+
         // Sessions use the database driver and the current default connection.
         // Tenancy has to be initialized before StartSession, or a tenant request
         // reads and writes the central sessions table instead of its own database.
