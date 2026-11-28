@@ -1,0 +1,29 @@
+<?php
+
+use App\Http\Controllers\Central\AuthenticatedSessionController;
+use App\Http\Controllers\Central\DashboardController;
+use Illuminate\Support\Facades\Route;
+
+/*
+| These routes match only the central domain. Other hosts fall through to
+| routes/tenant.php, which initializes tenancy. Without this constraint the
+| welcome route would match every host, and unknown domains would not 404.
+*/
+
+foreach (config('tenancy.central_domains') as $domain) {
+    Route::domain($domain)
+        ->name('central.')
+        ->group(function () {
+            Route::get('/', fn () => redirect()->route('central.dashboard'));
+
+            Route::middleware('guest:central')->group(function () {
+                Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('login');
+                Route::post('login', [AuthenticatedSessionController::class, 'store']);
+            });
+
+            Route::middleware('auth:central')->group(function () {
+                Route::get('dashboard', DashboardController::class)->name('dashboard');
+                Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+            });
+        });
+}

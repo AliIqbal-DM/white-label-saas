@@ -1,0 +1,30 @@
+---
+description: Workflow and stack rules for this repo
+alwaysApply: true
+---
+
+# Stack
+Laravel 11 (^11.0) + stancl/tenancy ^3.8, one database per tenant (prefix `wl_`), PHP 8.4, MySQL, Redis, Inertia + React (JavaScript, no TypeScript), PHPUnit. Central domain: platform.test (served by Herd, wildcard subdomains work).
+Tenant ids are limited to 50 characters. Test tenant databases use the prefix wl_test_. Never drop or modify databases that do not start with wl_ or platform_.
+
+# Git rules
+- You MAY commit. You must NEVER push, merge, rebase, amend published commits, or change git config.
+- Commit small and often while working: one logical change per commit. If the message needs "and", it is two commits.
+- Format: `type(scope): description`. type is one of feat, fix, chore, refactor, docs, test, perf, style, build, ci. scope is short kebab-case. Description is short and lowercase. Optional body after a blank line explains why.
+- NO AI attribution anywhere: no "Co-Authored-By", no "Generated with" lines, in commits or PR descriptions.
+- Never commit .env, vendor, node_modules, or build output. Check `git status` before every commit.
+- One feature per branch, branched from main, named `feat/<name>`.
+- Never edit a migration that is already committed on main. Add a new migration instead.
+
+# Code rules
+- Authorization only through policies (never role checks scattered in controllers).
+- Use form requests for validation. Keep controllers thin.
+- Route names: central routes `central.*`, tenant routes `tenant.*`.
+- Sessions use the database driver. Cache uses Redis.
+- Add short comments on non-obvious tenancy behaviour. I am learning this stack.
+- Keep it simple. The platform features are the real project, not the CRM.
+
+# Before declaring a PR done
+- Run both test suites and `vendor/bin/pint`.
+- Run `git --no-pager log main..HEAD --format='%ae' | sort -u` (must show only my noreply identity) and `git --no-pager log main..HEAD --format=%B | grep -iE "co-authored|generated with"` (must print nothing).
+- Then give me the walkthrough and PR description (see the explain prompt).

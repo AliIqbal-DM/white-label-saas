@@ -1,0 +1,32 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Http\Controllers\Tenant\AuthenticatedSessionController;
+use App\Http\Controllers\Tenant\DashboardController;
+use Illuminate\Support\Facades\Route;
+use Stancl\Tenancy\Middleware\InitializeTenancyByDomain;
+use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
+
+/*
+| Tenant routes. Tenancy is initialized before the session starts
+| (see bootstrap/app.php), so database sessions stay in the tenant database.
+*/
+
+Route::middleware([
+    'web',
+    InitializeTenancyByDomain::class,
+    PreventAccessFromCentralDomains::class,
+])->name('tenant.')->group(function () {
+    Route::get('/', fn () => redirect()->route('tenant.dashboard'));
+
+    Route::middleware('guest:tenant')->group(function () {
+        Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('login');
+        Route::post('login', [AuthenticatedSessionController::class, 'store']);
+    });
+
+    Route::middleware('auth:tenant')->group(function () {
+        Route::get('dashboard', DashboardController::class)->name('dashboard');
+        Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+    });
+});
