@@ -3,6 +3,7 @@
 use App\Http\Controllers\Central\AuthenticatedSessionController;
 use App\Http\Controllers\Central\DashboardController;
 use App\Http\Controllers\Central\TenantController;
+use App\Http\Controllers\Central\TenantDomainController;
 use App\Http\Controllers\Central\TenantStatusController;
 use Illuminate\Support\Facades\Route;
 
@@ -33,6 +34,14 @@ foreach (config('tenancy.central_domains') as $domain) {
                 Route::post('tenants/{tenant}/reactivate', [TenantStatusController::class, 'reactivate'])->name('tenants.reactivate');
                 Route::put('tenants/{tenant}', [TenantController::class, 'update'])->name('tenants.update');
                 Route::delete('tenants/{tenant}', [TenantController::class, 'destroy'])->name('tenants.destroy');
+
+                Route::post('tenants/{tenant}/domains', [TenantDomainController::class, 'store'])->name('tenants.domains.store');
+                Route::delete('tenants/{tenant}/domains/{domain}', [TenantDomainController::class, 'destroy'])
+                    ->name('tenants.domains.destroy')
+                    ->scopeBindings();
+                Route::post('tenants/{tenant}/domains/{domain}/primary', [TenantDomainController::class, 'setPrimary'])
+                    ->name('tenants.domains.primary')
+                    ->scopeBindings();
                 Route::get('tenants/{tenant}', [TenantController::class, 'show'])->name('tenants.show');
             });
         });

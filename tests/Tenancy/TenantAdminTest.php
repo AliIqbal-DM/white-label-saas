@@ -399,6 +399,167 @@ class TenantAdminTest extends TenantTestCase
         $this->assertFalse($this->databaseExists($database));
     }
 
+    public function test_guests_are_redirected_from_domain_changes(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test');
+        $domain = $tenant->domains()->first();
+
+        $this->post(route('central.tenants.domains.store', $tenant), [
+            'domain' => 'acme.example.com',
+        ])->assertRedirect(route('central.login'));
+
+        $this->delete(route('central.tenants.domains.destroy', [$tenant, $domain]))
+            ->assertRedirect(route('central.login'));
+
+        $this->post(route('central.tenants.domains.primary', [$tenant, $domain]))
+            ->assertRedirect(route('central.login'));
+    }
+
+    public function test_support_cannot_change_domains(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test');
+        $domain = $tenant->domains()->first();
+        $support = $this->admin(CentralRole::Support);
+
+        $this->actingAs($support, 'central')
+            ->post(route('central.tenants.domains.store', $tenant), [
+                'domain' => 'acme.example.com',
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($support, 'central')
+            ->delete(route('central.tenants.domains.destroy', [$tenant, $domain]))
+            ->assertForbidden();
+
+        $this->actingAs($support, 'central')
+            ->post(route('central.tenants.domains.primary', [$tenant, $domain]))
+            ->assertForbidden();
+
+        $this->assertSame(1, $tenant->domains()->count());
+    }
+
+    public function test_a_super_admin_can_add_a_domain(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test');
+
+        $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
+            ->post(route('central.tenants.domains.store', $tenant), [
+                'domain' => ' Acme.Example.COM ',
+                'is_primary' => false,
+            ])
+            ->assertRedirect(route('central.tenants.show', $tenant))
+            ->assertSessionHas('success', 'Domain added.');
+
+        $added = $tenant->domains()->where('domain', 'acme.example.com')->first();
+
+        $this->assertNotNull($added);
+        $this->assertFalse($added->is_primary);
+    }
+
+    public function test_a_super_admin_can_change_the_primary_domain(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test');
+        app(AddDomain::class)($tenant, 'acme.example.com', false);
+        $secondary = $tenant->domains()->where('domain', 'acme.example.com')->first();
+
+        $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
+            ->post(route('central.tenants.domains.primary', [$tenant, $secondary]))
+            ->assertRedirect(route('central.tenants.show', $tenant))
+            ->assertSessionHas('success', 'Primary domain updated.');
+
+        $this->assertTrue($secondary->fresh()->is_primary);
+        $this->assertFalse(
+            $tenant->domains()->where('domain', 'acme.platform.test')->first()->is_primary,
+        );
+    }
+
+    public function test_the_last_domain_cannot_be_removed(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test');
+        $domain = $tenant->domains()->first();
+
+        $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
+            ->followingRedirects()
+            ->from(route('central.tenants.show', $tenant))
+            ->delete(route('central.tenants.domains.destroy', [$tenant, $domain]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Central/Tenants/Show')
+                ->where('errors.domain', 'The last domain cannot be removed.')
+                ->where('flash.error', 'The last domain cannot be removed.'));
+
+        $this->assertSame(1, $tenant->domains()->count());
+    }
+
+    public function test_the_primary_domain_cannot_be_removed(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test');
+        app(AddDomain::class)($tenant, 'acme.example.com', false);
+        $primary = $tenant->domains()->where('domain', 'acme.platform.test')->first();
+
+        $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
+            ->followingRedirects()
+            ->from(route('central.tenants.show', $tenant))
+            ->delete(route('central.tenants.domains.destroy', [$tenant, $primary]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('errors.domain', 'Make another domain primary before removing this one.')
+                ->where('flash.error', 'Make another domain primary before removing this one.'));
+
+        $this->assertNotNull($primary->fresh());
+    }
+
+    public function test_a_duplicate_domain_is_rejected(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test');
+        $this->createTenant('globex', 'globex.platform.test');
+
+        $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
+            ->followingRedirects()
+            ->from(route('central.tenants.show', $tenant))
+            ->post(route('central.tenants.domains.store', $tenant), [
+                'domain' => 'globex.platform.test',
+                'is_primary' => false,
+            ])
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('errors.domain', 'The domain has already been taken.')
+                ->where('flash.error', 'The domain has already been taken.'));
+    }
+
+    public function test_a_super_admin_can_remove_a_domain_that_is_not_primary(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test');
+        app(AddDomain::class)($tenant, 'acme.example.com', false);
+        $secondary = $tenant->domains()->where('domain', 'acme.example.com')->first();
+
+        $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
+            ->delete(route('central.tenants.domains.destroy', [$tenant, $secondary]))
+            ->assertRedirect(route('central.tenants.show', $tenant))
+            ->assertSessionHas('success', 'Domain removed.');
+
+        $this->assertNull($secondary->fresh());
+    }
+
+    public function test_a_domain_from_another_tenant_cannot_be_changed(): void
+    {
+        $acme = $this->createTenant('acme', 'acme.platform.test');
+        $globex = $this->createTenant('globex', 'globex.platform.test');
+        $domain = $globex->domains()->first();
+
+        $admin = $this->admin(CentralRole::SuperAdmin);
+
+        $this->actingAs($admin, 'central')
+            ->delete(route('central.tenants.domains.destroy', [$acme, $domain]))
+            ->assertNotFound();
+
+        $this->actingAs($admin, 'central')
+            ->post(route('central.tenants.domains.primary', [$acme, $domain]))
+            ->assertNotFound();
+
+        $this->assertNotNull($domain->fresh());
+    }
+
     private function databaseExists(string $database): bool
     {
         if (! str_starts_with($database, 'wl_test_')) {
