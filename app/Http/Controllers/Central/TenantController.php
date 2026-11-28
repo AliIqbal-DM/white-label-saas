@@ -8,6 +8,7 @@ use App\Models\CentralAdmin;
 use App\Models\Domain;
 use App\Models\Tenant;
 use App\Models\User;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -53,6 +54,18 @@ class TenantController extends Controller
         ]);
     }
 
+    public function show(Request $request, Tenant $tenant): Response
+    {
+        $this->authorize('view', $tenant);
+
+        $tenant->load('domains');
+
+        return Inertia::render('Central/Tenants/Show', [
+            'tenant' => $this->details($tenant),
+            'abilities' => $this->abilities($request->user('central'), $tenant),
+        ]);
+    }
+
     /**
      * @return array{create: bool, update: bool, suspend: bool, reactivate: bool, delete: bool, manageDomains: bool}
      */
@@ -71,22 +84,43 @@ class TenantController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function summarize(Tenant $tenant): array
+    /**
+     * @return array<string, mixed>
+     */
+    private function details(Tenant $tenant): array
     {
         return [
             'id' => $tenant->id,
             'name' => $tenant->name,
             'status' => $tenant->status->value,
             'created_at' => $tenant->created_at->format('M j, Y'),
-            'domains' => $tenant->domains
-                ->sortByDesc(fn (Domain $domain) => $domain->is_primary)
-                ->values()
-                ->map(fn (Domain $domain) => [
-                    'id' => $domain->id,
-                    'domain' => $domain->domain,
-                    'is_primary' => $domain->is_primary,
-                ])
-                ->all(),
+            'domains' => $this->domains($tenant),
+        ];
+    }
+
+    /**
+     * @return list<array{id: int, domain: string, is_primary: bool}>
+     */
+    private function domains(Tenant $tenant): array
+    {
+        return $tenant->domains
+            ->sortByDesc(fn (Domain $domain) => $domain->is_primary)
+            ->values()
+            ->map(fn (Domain $domain) => [
+                'id' => $domain->id,
+                'domain' => $domain->domain,
+                'is_primary' => $domain->is_primary,
+            ])
+            ->all();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function summarize(Tenant $tenant): array
+    {
+        return [
+            ...$this->details($tenant),
             // Counting users opens that tenant's database. Only the tenants
             // on this page are counted, so the cost stays at one connection
             // per row instead of every tenant on the platform.

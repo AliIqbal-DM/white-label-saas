@@ -27,6 +27,7 @@ foreach (config('tenancy.central_domains') as $domain) {
                 Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 
                 Route::get('tenants', [TenantController::class, 'index'])->name('tenants.index');
+                Route::get('tenants/{tenant}', [TenantController::class, 'show'])->name('tenants.show');
             });
         });
 }

@@ -123,7 +123,10 @@ export default function Index({ tenants, filters, abilities }) {
                                         <tr key={tenant.id}>
                                             <td className="px-6 py-4">
                                                 <Link
-                                                    href={`/tenants/${tenant.id}`}
+                                                    href={route(
+                                                        'central.tenants.show',
+                                                        tenant.id,
+                                                    )}
                                                     className="font-medium text-gray-900 hover:underline"
                                                 >
                                                     {tenant.name}
@@ -162,7 +165,10 @@ export default function Index({ tenants, filters, abilities }) {
                                             </td>
                                             <td className="px-6 py-4">
                                                 <Link
-                                                    href={`/tenants/${tenant.id}`}
+                                                    href={route(
+                                                        'central.tenants.show',
+                                                        tenant.id,
+                                                    )}
                                                     className="text-indigo-600 hover:text-indigo-800"
                                                 >
                                                     View

@@ -2,6 +2,7 @@
 
 namespace Tests\Tenancy;
 
+use App\Actions\Tenants\AddDomain;
 use App\Enums\CentralRole;
 use App\Enums\TenantStatus;
 use App\Models\CentralAdmin;
@@ -150,6 +151,59 @@ class TenantAdminTest extends TenantTestCase
                         && str_contains($url, 'status=active')
                         && str_contains($url, 'page=2');
                 }));
+    }
+
+    public function test_guests_are_redirected_from_a_tenant(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test');
+
+        $this->get(route('central.tenants.show', $tenant))
+            ->assertRedirect(route('central.login'));
+    }
+
+    public function test_support_can_view_a_tenant_but_not_manage_it(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test');
+        $tenant->update(['name' => 'Acme Industries']);
+
+        $this->actingAs($this->admin(CentralRole::Support), 'central')
+            ->get(route('central.tenants.show', $tenant))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Central/Tenants/Show')
+                ->where('tenant.id', 'acme')
+                ->where('tenant.name', 'Acme Industries')
+                ->where('tenant.status', 'active')
+                ->where('tenant.created_at', $tenant->created_at->format('M j, Y'))
+                ->where('tenant.domains.0.domain', 'acme.platform.test')
+                ->where('tenant.domains.0.is_primary', true)
+                ->where('abilities.update', false)
+                ->where('abilities.suspend', false)
+                ->where('abilities.reactivate', false)
+                ->where('abilities.delete', false)
+                ->where('abilities.manageDomains', false));
+    }
+
+    public function test_a_super_admin_can_view_a_tenant_and_its_domains(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test');
+        $tenant->update(['name' => 'Acme Industries']);
+        app(AddDomain::class)($tenant, 'acme.example.com', false);
+
+        $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
+            ->get(route('central.tenants.show', $tenant))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Central/Tenants/Show')
+                ->where('abilities.update', true)
+                ->where('abilities.suspend', true)
+                ->where('abilities.reactivate', true)
+                ->where('abilities.delete', true)
+                ->where('abilities.manageDomains', true)
+                ->where('tenant.domains.0.domain', 'acme.platform.test')
+                ->where('tenant.domains.0.is_primary', true)
+                ->where('tenant.domains.1.domain', 'acme.example.com')
+                ->where('tenant.domains.1.is_primary', false));
     }
 
     private function admin(CentralRole $role): CentralAdmin
