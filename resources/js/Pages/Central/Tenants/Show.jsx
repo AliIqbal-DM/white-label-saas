@@ -1,13 +1,24 @@
 import CentralLayout from '@/Layouts/CentralLayout';
 import { Head, Link } from '@inertiajs/react';
 
-export default function Show({ tenant }) {
+export default function Show({ tenant, abilities }) {
     return (
         <CentralLayout
             header={
-                <h2 className="text-xl font-semibold leading-tight text-gray-800">
-                    {tenant.name}
-                </h2>
+                <div className="flex items-center justify-between gap-4">
+                    <h2 className="text-xl font-semibold leading-tight text-gray-800">
+                        {tenant.name}
+                    </h2>
+
+                    {abilities.update && (
+                        <Link
+                            href={route('central.tenants.edit', tenant.id)}
+                            className="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-widest text-gray-700 shadow-sm hover:bg-gray-50"
+                        >
+                            Edit
+                        </Link>
+                    )}
+                </div>
             }
         >
             <Head title={tenant.name} />

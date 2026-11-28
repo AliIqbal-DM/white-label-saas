@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Central;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Central\IndexTenantsRequest;
+use App\Http\Requests\Central\UpdateTenantRequest;
 use App\Models\CentralAdmin;
 use App\Models\Domain;
 use App\Models\Tenant;
 use App\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -64,6 +66,34 @@ class TenantController extends Controller
             'tenant' => $this->details($tenant),
             'abilities' => $this->abilities($request->user('central'), $tenant),
         ]);
+    }
+
+    public function edit(Request $request, Tenant $tenant): Response
+    {
+        $this->authorize('update', $tenant);
+
+        return Inertia::render('Central/Tenants/Edit', [
+            'tenant' => [
+                'id' => $tenant->id,
+                'name' => $tenant->name,
+            ],
+            'abilities' => $this->abilities($request->user('central'), $tenant),
+        ]);
+    }
+
+    public function update(UpdateTenantRequest $request, Tenant $tenant): RedirectResponse
+    {
+        $this->authorize('update', $tenant);
+
+        // The id is the tenant key and the database name is derived from it.
+        // A rename must not touch either one.
+        $tenant->update([
+            'name' => $request->validated('name'),
+        ]);
+
+        return redirect()
+            ->route('central.tenants.show', $tenant)
+            ->with('success', 'Tenant updated.');
     }
 
     /**

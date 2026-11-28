@@ -206,6 +206,86 @@ class TenantAdminTest extends TenantTestCase
                 ->where('tenant.domains.1.is_primary', false));
     }
 
+    public function test_guests_are_redirected_from_renaming_a_tenant(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test');
+
+        $this->get(route('central.tenants.edit', $tenant))
+            ->assertRedirect(route('central.login'));
+
+        $this->put(route('central.tenants.update', $tenant), [
+            'name' => 'Renamed',
+        ])->assertRedirect(route('central.login'));
+    }
+
+    public function test_support_cannot_rename_a_tenant(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test');
+        $tenant->update(['name' => 'Acme Industries']);
+
+        $support = $this->admin(CentralRole::Support);
+
+        $this->actingAs($support, 'central')
+            ->get(route('central.tenants.edit', $tenant))
+            ->assertForbidden();
+
+        $this->actingAs($support, 'central')
+            ->put(route('central.tenants.update', $tenant), [
+                'name' => 'Renamed',
+            ])
+            ->assertForbidden();
+
+        $this->assertSame('Acme Industries', $tenant->fresh()->name);
+    }
+
+    public function test_a_super_admin_can_rename_a_tenant_without_changing_its_id(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test');
+        $tenant->update(['name' => 'Acme Industries']);
+        $database = $tenant->database()->getName();
+
+        $admin = $this->admin(CentralRole::SuperAdmin);
+
+        $this->actingAs($admin, 'central')
+            ->get(route('central.tenants.edit', $tenant))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Central/Tenants/Edit')
+                ->where('tenant.id', 'acme')
+                ->where('tenant.name', 'Acme Industries')
+                ->where('abilities.update', true));
+
+        $this->actingAs($admin, 'central')
+            ->put(route('central.tenants.update', $tenant), [
+                'name' => '  Renamed Acme  ',
+                'id' => 'renamed',
+            ])
+            ->assertRedirect(route('central.tenants.show', $tenant))
+            ->assertSessionHas('success', 'Tenant updated.');
+
+        $tenant->refresh();
+
+        $this->assertSame('acme', $tenant->id);
+        $this->assertSame('Renamed Acme', $tenant->name);
+        $this->assertSame($database, $tenant->database()->getName());
+    }
+
+    public function test_renaming_a_tenant_requires_a_name(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test');
+        $tenant->update(['name' => 'Acme Industries']);
+
+        $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
+            ->from(route('central.tenants.edit', $tenant))
+            ->put(route('central.tenants.update', $tenant), [
+                'name' => '   ',
+            ])
+            ->assertRedirect(route('central.tenants.edit', $tenant))
+            ->assertSessionHasErrors('name');
+
+        $this->assertSame('Acme Industries', $tenant->fresh()->name);
+    }
+
     private function admin(CentralRole $role): CentralAdmin
     {
         return CentralAdmin::factory()->create([

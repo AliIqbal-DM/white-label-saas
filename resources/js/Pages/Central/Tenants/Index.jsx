@@ -163,7 +163,7 @@ export default function Index({ tenants, filters, abilities }) {
                                             <td className="px-6 py-4 text-gray-700">
                                                 {tenant.created_at}
                                             </td>
-                                            <td className="px-6 py-4">
+                                            <td className="space-x-3 px-6 py-4">
                                                 <Link
                                                     href={route(
                                                         'central.tenants.show',
@@ -173,6 +173,17 @@ export default function Index({ tenants, filters, abilities }) {
                                                 >
                                                     View
                                                 </Link>
+                                                {abilities.update && (
+                                                    <Link
+                                                        href={route(
+                                                            'central.tenants.edit',
+                                                            tenant.id,
+                                                        )}
+                                                        className="text-indigo-600 hover:text-indigo-800"
+                                                    >
+                                                        Edit
+                                                    </Link>
+                                                )}
                                             </td>
                                         </tr>
                                     ))}
