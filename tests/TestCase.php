@@ -11,17 +11,26 @@ abstract class TestCase extends BaseTestCase
     {
         $app = parent::createApplication();
 
-        $database = $app['config']->get('database.connections.mysql.database');
-        $prefix = $app['config']->get('tenancy.database.prefix');
-
-        if ($database !== 'platform_testing') {
-            throw new RuntimeException("Refusing to run tests against [{$database}].");
-        }
-
-        if ($prefix !== 'wl_test_') {
-            throw new RuntimeException("Refusing to run tests with tenant prefix [{$prefix}].");
-        }
+        $this->refuseUnsafeDatabase($app);
 
         return $app;
+    }
+
+    /**
+     * The default suite is in-memory sqlite. MySQL tenancy tests override this.
+     */
+    protected function expectedDatabase(): string
+    {
+        return ':memory:';
+    }
+
+    protected function refuseUnsafeDatabase($app): void
+    {
+        $default = $app['config']->get('database.default');
+        $database = (string) $app['config']->get("database.connections.{$default}.database");
+
+        if ($database !== $this->expectedDatabase()) {
+            throw new RuntimeException("Refusing to run tests against [{$database}].");
+        }
     }
 }
