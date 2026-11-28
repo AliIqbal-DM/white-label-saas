@@ -4,7 +4,8 @@ alwaysApply: true
 ---
 
 # Stack
-Laravel 11 (^11.0) + stancl/tenancy ^3.8, one database per tenant (prefix `tenant_`), PHP 8.4, MySQL, Redis, Inertia + React (JavaScript, no TypeScript), PHPUnit. Central domain: platform.test (served by Herd, wildcard subdomains work).
+Laravel 11 (^11.0) + stancl/tenancy ^3.8, one database per tenant (prefix `wl_`), PHP 8.4, MySQL, Redis, Inertia + React (JavaScript, no TypeScript), PHPUnit. Central domain: platform.test (served by Herd, wildcard subdomains work).
+Tenant ids are limited to 50 characters. Test tenant databases use the prefix wl_test_. Never drop or modify databases that do not start with wl_ or platform_.
 
 # Git rules
 - You MAY commit. You must NEVER push, merge, rebase, amend published commits, or change git config.
