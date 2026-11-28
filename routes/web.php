@@ -2,6 +2,18 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+/*
+| These routes match only the central domain. Other hosts fall through to
+| routes/tenant.php, which initializes tenancy. Without this constraint the
+| welcome route would match every host, and unknown domains would not 404.
+*/
+
+foreach (config('tenancy.central_domains') as $domain) {
+    Route::domain($domain)
+        ->name('central.')
+        ->group(function () {
+            Route::get('/', function () {
+                return view('welcome');
+            })->name('home');
+        });
+}
