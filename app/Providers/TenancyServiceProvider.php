@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -99,6 +100,12 @@ class TenancyServiceProvider extends ServiceProvider
 
     public function boot()
     {
+        // Unknown hosts are not tenants. Fail the domain lookup with a 404
+        // instead of leaking a TenantCouldNotBeIdentifiedException.
+        Middleware\InitializeTenancyByDomain::$onFail = function () {
+            abort(404);
+        };
+
         $this->bootEvents();
         $this->mapRoutes();
 
@@ -142,7 +149,7 @@ class TenancyServiceProvider extends ServiceProvider
         ];
 
         foreach (array_reverse($tenancyMiddleware) as $middleware) {
-            $this->app[\Illuminate\Contracts\Http\Kernel::class]->prependToMiddlewarePriority($middleware);
+            $this->app[Kernel::class]->prependToMiddlewarePriority($middleware);
         }
     }
 }
