@@ -5,10 +5,10 @@ namespace App\Actions\Tenants;
 use App\Enums\TenantRole;
 use App\Enums\TenantStatus;
 use App\Exceptions\TenantProvisioningException;
+use App\Http\Requests\Central\TenantWizardRules;
 use App\Models\Domain;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Rules\UniqueDomain;
 use App\Rules\ValidTenantDomain;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -33,7 +33,7 @@ class CreateTenant
         $domains = $this->normalizeDomains($domains);
         $id = Str::slug($name, '_');
 
-        $this->validate($name, $id, $domains, $admin);
+        $this->validate($name, $domains, $admin);
 
         // CREATE DATABASE commits immediately in MySQL, so a transaction
         // cannot undo a half-built tenant. If a later step fails, delete
@@ -95,10 +95,13 @@ class CreateTenant
     }
 
     /**
+     * The same rule classes as the creation wizard. This action receives
+     * full hostnames, so it does not ask for the wizard's row type.
+     *
      * @param  list<array{domain: string, is_primary: bool}>  $domains
      * @param  array{name?: string, email?: string, password?: string}  $admin
      */
-    private function validate(string $name, string $id, array $domains, array $admin): void
+    private function validate(string $name, array $domains, array $admin): void
     {
         Validator::make(
             [
@@ -107,42 +110,15 @@ class CreateTenant
                 'admin' => $admin,
             ],
             [
-                'name' => ['required', 'string', 'max:255'],
-                'domains' => ['required', 'array', 'min:1'],
-                'domains.*.domain' => ['required', 'string', new ValidTenantDomain, new UniqueDomain],
-                'domains.*.is_primary' => ['boolean'],
-                'admin' => ['required', 'array'],
-                'admin.name' => ['required', 'string', 'max:255'],
-                'admin.email' => ['required', 'string', 'email', 'max:255'],
-                'admin.password' => ['required', 'string'],
+                'name' => TenantWizardRules::nameRules(),
+                'domains' => TenantWizardRules::domainListRules(),
+                'domains.*.domain' => TenantWizardRules::hostnameRules(),
+                'domains.*.is_primary' => ['required', 'boolean'],
+                ...TenantWizardRules::adminRules(false),
             ],
+            [],
+            TenantWizardRules::attributes(),
         )->validate();
-
-        $normalized = collect($domains)->pluck('domain');
-
-        if ($normalized->duplicates()->isNotEmpty()) {
-            throw ValidationException::withMessages([
-                'domains' => 'Each domain can only be added once.',
-            ]);
-        }
-
-        if (collect($domains)->where('is_primary', true)->count() !== 1) {
-            throw ValidationException::withMessages([
-                'domains' => 'A tenant needs exactly one primary domain.',
-            ]);
-        }
-
-        if ($id === '' || strlen($id) > 50) {
-            throw ValidationException::withMessages([
-                'name' => 'The name must produce a tenant id of 1 to 50 characters.',
-            ]);
-        }
-
-        if (Tenant::query()->whereKey($id)->exists()) {
-            throw ValidationException::withMessages([
-                'name' => 'A tenant with this name already exists.',
-            ]);
-        }
     }
 
     private function deleteFailedTenant(string $id): void
