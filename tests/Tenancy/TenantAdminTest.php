@@ -286,6 +286,57 @@ class TenantAdminTest extends TenantTestCase
         $this->assertSame('Acme Industries', $tenant->fresh()->name);
     }
 
+    public function test_guests_are_redirected_from_suspending_a_tenant(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test');
+
+        $this->post(route('central.tenants.suspend', $tenant))
+            ->assertRedirect(route('central.login'));
+
+        $this->post(route('central.tenants.reactivate', $tenant))
+            ->assertRedirect(route('central.login'));
+    }
+
+    public function test_support_cannot_suspend_or_reactivate_a_tenant(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test');
+        $support = $this->admin(CentralRole::Support);
+
+        $this->actingAs($support, 'central')
+            ->post(route('central.tenants.suspend', $tenant))
+            ->assertForbidden();
+
+        $this->actingAs($support, 'central')
+            ->post(route('central.tenants.reactivate', $tenant))
+            ->assertForbidden();
+
+        $this->assertTrue($tenant->fresh()->isActive());
+    }
+
+    public function test_a_super_admin_can_suspend_and_reactivate_a_tenant(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test');
+        $admin = $this->admin(CentralRole::SuperAdmin);
+
+        $this->actingAs($admin, 'central')
+            ->post(route('central.tenants.suspend', $tenant))
+            ->assertRedirect(route('central.tenants.show', $tenant))
+            ->assertSessionHas('success', 'Tenant suspended.');
+
+        $tenant->refresh();
+        $this->assertTrue($tenant->isSuspended());
+        $this->assertNotNull($tenant->suspended_at);
+
+        $this->actingAs($admin, 'central')
+            ->post(route('central.tenants.reactivate', $tenant))
+            ->assertRedirect(route('central.tenants.show', $tenant))
+            ->assertSessionHas('success', 'Tenant reactivated.');
+
+        $tenant->refresh();
+        $this->assertTrue($tenant->isActive());
+        $this->assertNull($tenant->suspended_at);
+    }
+
     private function admin(CentralRole $role): CentralAdmin
     {
         return CentralAdmin::factory()->create([

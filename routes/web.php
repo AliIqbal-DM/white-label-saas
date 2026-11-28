@@ -3,6 +3,7 @@
 use App\Http\Controllers\Central\AuthenticatedSessionController;
 use App\Http\Controllers\Central\DashboardController;
 use App\Http\Controllers\Central\TenantController;
+use App\Http\Controllers\Central\TenantStatusController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -28,6 +29,8 @@ foreach (config('tenancy.central_domains') as $domain) {
 
                 Route::get('tenants', [TenantController::class, 'index'])->name('tenants.index');
                 Route::get('tenants/{tenant}/edit', [TenantController::class, 'edit'])->name('tenants.edit');
+                Route::post('tenants/{tenant}/suspend', [TenantStatusController::class, 'suspend'])->name('tenants.suspend');
+                Route::post('tenants/{tenant}/reactivate', [TenantStatusController::class, 'reactivate'])->name('tenants.reactivate');
                 Route::put('tenants/{tenant}', [TenantController::class, 'update'])->name('tenants.update');
                 Route::get('tenants/{tenant}', [TenantController::class, 'show'])->name('tenants.show');
             });

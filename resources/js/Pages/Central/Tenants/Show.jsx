@@ -1,5 +1,5 @@
 import CentralLayout from '@/Layouts/CentralLayout';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 
 export default function Show({ tenant, abilities }) {
     return (
@@ -10,14 +10,53 @@ export default function Show({ tenant, abilities }) {
                         {tenant.name}
                     </h2>
 
-                    {abilities.update && (
-                        <Link
-                            href={route('central.tenants.edit', tenant.id)}
-                            className="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-widest text-gray-700 shadow-sm hover:bg-gray-50"
-                        >
-                            Edit
-                        </Link>
-                    )}
+                    <div className="flex items-center gap-3">
+                        {abilities.update && (
+                            <Link
+                                href={route('central.tenants.edit', tenant.id)}
+                                className="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-widest text-gray-700 shadow-sm hover:bg-gray-50"
+                            >
+                                Edit
+                            </Link>
+                        )}
+
+                        {abilities.suspend && tenant.status === 'active' && (
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    confirmPost(
+                                        `Suspend ${tenant.name}?`,
+                                        route(
+                                            'central.tenants.suspend',
+                                            tenant.id,
+                                        ),
+                                    )
+                                }
+                                className="inline-flex items-center rounded-md border border-transparent bg-amber-600 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-white hover:bg-amber-500"
+                            >
+                                Suspend
+                            </button>
+                        )}
+
+                        {abilities.reactivate &&
+                            tenant.status === 'suspended' && (
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        confirmPost(
+                                            `Reactivate ${tenant.name}?`,
+                                            route(
+                                                'central.tenants.reactivate',
+                                                tenant.id,
+                                            ),
+                                        )
+                                    }
+                                    className="inline-flex items-center rounded-md border border-transparent bg-gray-800 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-white hover:bg-gray-700"
+                                >
+                                    Reactivate
+                                </button>
+                            )}
+                    </div>
                 </div>
             }
         >
@@ -91,6 +130,12 @@ export default function Show({ tenant, abilities }) {
             </div>
         </CentralLayout>
     );
+}
+
+function confirmPost(message, url) {
+    if (confirm(message)) {
+        router.post(url);
+    }
 }
 
 function Detail({ label, value }) {
