@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Enums\TenantStatus;
+use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Support\Carbon;
 use Stancl\Tenancy\Contracts\TenantWithDatabase;
 use Stancl\Tenancy\Database\Concerns\HasDatabase;
 use Stancl\Tenancy\Database\Concerns\HasDomains;
@@ -10,8 +13,56 @@ use Stancl\Tenancy\Database\Models\Tenant as BaseTenant;
 /**
  * A tenant owns one database and one or more domains.
  * Creating a tenant runs the package default: create that database, then migrate it.
+ *
+ * @property TenantStatus $status
+ * @property Carbon|null $suspended_at
+ * @property-read Domain|null $primaryDomain
  */
 class Tenant extends BaseTenant implements TenantWithDatabase
 {
     use HasDatabase, HasDomains;
+
+    /**
+     * Columns listed here are real table columns. Anything else is stored
+     * in the JSON `data` column by the package, which would hide status
+     * from a normal SQL update.
+     *
+     * @return list<string>
+     */
+    public static function getCustomColumns(): array
+    {
+        return [
+            'id',
+            'name',
+            'status',
+            'suspended_at',
+            'created_at',
+            'updated_at',
+        ];
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'status' => TenantStatus::class,
+            'suspended_at' => 'datetime',
+        ];
+    }
+
+    public function isActive(): bool
+    {
+        return $this->status === TenantStatus::Active;
+    }
+
+    public function isSuspended(): bool
+    {
+        return $this->status === TenantStatus::Suspended;
+    }
+
+    protected function primaryDomain(): Attribute
+    {
+        return Attribute::get(function () {
+            return $this->domains->firstWhere('is_primary', true);
+        });
+    }
 }
