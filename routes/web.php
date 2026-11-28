@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Central\AuthenticatedSessionController;
+use App\Http\Controllers\Central\DashboardController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -12,8 +14,16 @@ foreach (config('tenancy.central_domains') as $domain) {
     Route::domain($domain)
         ->name('central.')
         ->group(function () {
-            Route::get('/', function () {
-                return 'Platform';
-            })->name('home');
+            Route::get('/', fn () => redirect()->route('central.dashboard'));
+
+            Route::middleware('guest:central')->group(function () {
+                Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('login');
+                Route::post('login', [AuthenticatedSessionController::class, 'store']);
+            });
+
+            Route::middleware('auth:central')->group(function () {
+                Route::get('dashboard', DashboardController::class)->name('dashboard');
+                Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+            });
         });
 }

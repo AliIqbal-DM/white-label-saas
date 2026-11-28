@@ -6,7 +6,18 @@ import { Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
 export default function AuthenticatedLayout({ header, children }) {
-    const user = usePage().props.auth.user;
+    const { auth, context } = usePage().props;
+    const user = auth.user;
+    const dashboard =
+        context === 'tenant'
+            ? route('tenant.dashboard')
+            : route('central.dashboard');
+    const logout =
+        context === 'tenant' ? route('tenant.logout') : route('central.logout');
+    const onDashboard =
+        context === 'tenant'
+            ? route().current('tenant.dashboard')
+            : route().current('central.dashboard');
 
     const [showingNavigationDropdown, setShowingNavigationDropdown] =
         useState(false);
@@ -18,16 +29,13 @@ export default function AuthenticatedLayout({ header, children }) {
                     <div className="flex h-16 justify-between">
                         <div className="flex">
                             <div className="flex shrink-0 items-center">
-                                <Link href="/">
+                                <Link href={dashboard}>
                                     <ApplicationLogo className="block h-9 w-auto fill-current text-gray-800" />
                                 </Link>
                             </div>
 
                             <div className="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
-                                <NavLink
-                                    href={route('dashboard')}
-                                    active={route().current('dashboard')}
-                                >
+                                <NavLink href={dashboard} active={onDashboard}>
                                     Dashboard
                                 </NavLink>
                             </div>
@@ -62,12 +70,7 @@ export default function AuthenticatedLayout({ header, children }) {
 
                                     <Dropdown.Content>
                                         <Dropdown.Link
-                                            href={route('profile.edit')}
-                                        >
-                                            Profile
-                                        </Dropdown.Link>
-                                        <Dropdown.Link
-                                            href={route('logout')}
+                                            href={logout}
                                             method="post"
                                             as="button"
                                         >
@@ -129,8 +132,8 @@ export default function AuthenticatedLayout({ header, children }) {
                 >
                     <div className="space-y-1 pb-3 pt-2">
                         <ResponsiveNavLink
-                            href={route('dashboard')}
-                            active={route().current('dashboard')}
+                            href={dashboard}
+                            active={onDashboard}
                         >
                             Dashboard
                         </ResponsiveNavLink>
@@ -147,12 +150,9 @@ export default function AuthenticatedLayout({ header, children }) {
                         </div>
 
                         <div className="mt-3 space-y-1">
-                            <ResponsiveNavLink href={route('profile.edit')}>
-                                Profile
-                            </ResponsiveNavLink>
                             <ResponsiveNavLink
                                 method="post"
-                                href={route('logout')}
+                                href={logout}
                                 as="button"
                             >
                                 Log Out

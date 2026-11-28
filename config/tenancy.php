@@ -59,7 +59,7 @@ return [
          * Tenant database names are created like this:
          * prefix + tenant_id + suffix.
          */
-        'prefix' => 'wl_',
+        'prefix' => env('TENANCY_DATABASE_PREFIX', 'wl_'),
         'suffix' => '',
 
         /**
