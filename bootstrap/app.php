@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureTenantIsActive;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Auth\Middleware\Authorize;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
@@ -54,6 +55,7 @@ return Application::configure(basePath: dirname(__DIR__))
             AddQueuedCookiesToResponse::class,
             PreventAccessFromCentralDomains::class,
             InitializeTenancyByDomain::class,
+            EnsureTenantIsActive::class,
             StartSession::class,
             ShareErrorsFromSession::class,
             AuthenticatesRequests::class,

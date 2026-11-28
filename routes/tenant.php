@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Tenant\AuthenticatedSessionController;
 use App\Http\Controllers\Tenant\DashboardController;
+use App\Http\Middleware\EnsureTenantIsActive;
 use Illuminate\Support\Facades\Route;
 use Stancl\Tenancy\Middleware\InitializeTenancyByDomain;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
@@ -17,6 +18,9 @@ Route::middleware([
     'web',
     InitializeTenancyByDomain::class,
     PreventAccessFromCentralDomains::class,
+    // After the tenant is known, and before guest or auth middleware,
+    // so a suspended account cannot open login or stay signed in.
+    EnsureTenantIsActive::class,
 ])->name('tenant.')->group(function () {
     Route::get('/', fn () => redirect()->route('tenant.dashboard'));
 
