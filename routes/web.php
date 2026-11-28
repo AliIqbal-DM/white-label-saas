@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Central\AuthenticatedSessionController;
 use App\Http\Controllers\Central\DashboardController;
+use App\Http\Controllers\Central\TenantController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -24,6 +25,8 @@ foreach (config('tenancy.central_domains') as $domain) {
             Route::middleware('auth:central')->group(function () {
                 Route::get('dashboard', DashboardController::class)->name('dashboard');
                 Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+
+                Route::get('tenants', [TenantController::class, 'index'])->name('tenants.index');
             });
         });
 }

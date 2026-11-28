@@ -1,0 +1,180 @@
+<?php
+
+namespace Tests\Tenancy;
+
+use App\Enums\CentralRole;
+use App\Enums\TenantStatus;
+use App\Models\CentralAdmin;
+use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
+
+class TenantAdminTest extends TenantTestCase
+{
+    public function test_guests_are_redirected_from_the_tenant_list(): void
+    {
+        $this->get(route('central.tenants.index'))
+            ->assertRedirect(route('central.login'));
+    }
+
+    public function test_support_can_open_the_tenant_list_without_manage_abilities(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test');
+        $tenant->update(['name' => 'Acme Industries']);
+
+        $this->actingAs($this->admin(CentralRole::Support), 'central')
+            ->get(route('central.tenants.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Central/Tenants/Index')
+                ->where('abilities.create', false)
+                ->where('abilities.update', false)
+                ->where('abilities.suspend', false)
+                ->where('abilities.reactivate', false)
+                ->where('abilities.delete', false)
+                ->where('abilities.manageDomains', false)
+                ->where('tenants.data.0.name', 'Acme Industries'));
+    }
+
+    public function test_a_super_admin_sees_tenants_on_the_list(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test');
+        $tenant->update(['name' => 'Acme Industries']);
+
+        $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
+            ->get(route('central.tenants.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Central/Tenants/Index')
+                ->where('abilities.create', true)
+                ->where('filters.search', '')
+                ->where('filters.status', 'all')
+                ->where('tenants.per_page', 10)
+                ->has('tenants.data', 1)
+                ->where('tenants.data.0.id', 'acme')
+                ->where('tenants.data.0.name', 'Acme Industries')
+                ->where('tenants.data.0.status', 'active')
+                ->where('tenants.data.0.users_count', 1)
+                ->where('tenants.data.0.created_at', $tenant->created_at->format('M j, Y'))
+                ->where('tenants.data.0.domains.0.domain', 'acme.platform.test')
+                ->where('tenants.data.0.domains.0.is_primary', true));
+    }
+
+    public function test_the_tenant_list_searches_by_name_id_or_domain(): void
+    {
+        $acme = $this->createTenant('acme', 'acme.platform.test');
+        $acme->update(['name' => 'Acme Industries']);
+        $this->createTenant('globex', 'billing.example.com');
+
+        $admin = $this->admin(CentralRole::SuperAdmin);
+
+        $this->assertListedNames($admin, ['search' => 'Industries'], ['Acme Industries']);
+        $this->assertListedNames($admin, ['search' => 'globex'], ['globex']);
+        $this->assertListedNames($admin, ['search' => 'billing.example.com'], ['globex']);
+        $this->assertListedNames($admin, ['search' => 'acme.platform.test'], ['Acme Industries']);
+    }
+
+    public function test_the_tenant_list_filters_by_status(): void
+    {
+        $acme = $this->createTenant('acme', 'acme.platform.test');
+        $acme->update([
+            'name' => 'Acme Industries',
+            'status' => TenantStatus::Suspended,
+        ]);
+        $this->createTenant('globex', 'globex.platform.test');
+
+        $admin = $this->admin(CentralRole::SuperAdmin);
+
+        $this->actingAs($admin, 'central')
+            ->get(route('central.tenants.index', ['status' => 'suspended']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('filters.status', 'suspended')
+                ->has('tenants.data', 1)
+                ->where('tenants.data.0.name', 'Acme Industries')
+                ->where('tenants.data.0.status', 'suspended'));
+
+        $this->actingAs($admin, 'central')
+            ->get(route('central.tenants.index', ['status' => 'active']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('filters.status', 'active')
+                ->has('tenants.data', 1)
+                ->where('tenants.data.0.id', 'globex')
+                ->where('tenants.data.0.status', 'active'));
+
+        $this->actingAs($admin, 'central')
+            ->get(route('central.tenants.index', ['status' => 'all']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('filters.status', 'all')
+                ->has('tenants.data', 2));
+    }
+
+    public function test_the_tenant_list_counts_users_in_that_tenants_database(): void
+    {
+        $acme = $this->createTenant('acme', 'acme.platform.test');
+        $acme->update(['name' => 'Acme Industries']);
+        $acme->run(fn () => User::factory()->count(2)->create());
+
+        $this->createTenant('globex', 'globex.platform.test');
+
+        $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
+            ->get(route('central.tenants.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('tenants.data.0.users_count', 3)
+                ->where('tenants.data.1.users_count', 1));
+    }
+
+    public function test_the_tenant_list_paginates_ten_per_page_and_keeps_the_query_string(): void
+    {
+        foreach (range(1, 11) as $number) {
+            $id = sprintf('page%02d', $number);
+            $this->createTenant($id, $id.'.platform.test');
+        }
+
+        $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
+            ->get(route('central.tenants.index', [
+                'search' => 'page',
+                'status' => 'active',
+            ]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('tenants.data', 10)
+                ->where('tenants.per_page', 10)
+                ->where('tenants.total', 11)
+                ->where('filters.search', 'page')
+                ->where('filters.status', 'active')
+                ->where('tenants.next_page_url', function (string $url) {
+                    return str_contains($url, 'search=page')
+                        && str_contains($url, 'status=active')
+                        && str_contains($url, 'page=2');
+                }));
+    }
+
+    private function admin(CentralRole $role): CentralAdmin
+    {
+        return CentralAdmin::factory()->create([
+            'role' => $role,
+        ]);
+    }
+
+    /**
+     * @param  array<string, string>  $query
+     * @param  list<string>  $names
+     */
+    private function assertListedNames(CentralAdmin $admin, array $query, array $names): void
+    {
+        $this->actingAs($admin, 'central')
+            ->get(route('central.tenants.index', $query))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Central/Tenants/Index')
+                ->has('tenants.data', count($names))
+                ->where('tenants.data', function ($rows) use ($names) {
+                    $actual = collect($rows)->pluck('name')->sort()->values()->all();
+
+                    return $actual === collect($names)->sort()->values()->all();
+                }));
+    }
+}
