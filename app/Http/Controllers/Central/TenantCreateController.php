@@ -2,12 +2,17 @@
 
 namespace App\Http\Controllers\Central;
 
+use App\Actions\Tenants\CreateTenant;
+use App\Exceptions\TenantProvisioningException;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Central\StoreTenantRequest;
 use App\Http\Requests\Central\TenantWizardRules;
 use App\Http\Requests\Central\ValidateTenantStepRequest;
 use App\Models\Tenant;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
@@ -35,5 +40,64 @@ class TenantCreateController extends Controller
         $this->authorize('create', Tenant::class);
 
         return response()->noContent();
+    }
+
+    public function store(StoreTenantRequest $request, CreateTenant $createTenant): RedirectResponse
+    {
+        $this->authorize('create', Tenant::class);
+
+        $admin = $request->validated('admin');
+
+        try {
+            $tenant = $createTenant(
+                $request->validated('name'),
+                collect($request->validated('domains'))->map(fn (array $domain) => [
+                    'domain' => $domain['domain'],
+                    'is_primary' => $domain['is_primary'],
+                ])->all(),
+                [
+                    'name' => $admin['name'],
+                    'email' => $admin['email'],
+                    'password' => $admin['password'],
+                ],
+            );
+        } catch (ValidationException $exception) {
+            return $this->backToWizard(
+                $request,
+                TenantWizardRules::firstInvalidStep(array_keys($exception->errors())),
+                $exception->errors(),
+            );
+        } catch (TenantProvisioningException) {
+            return $this->backToWizard($request, 'review')
+                ->with('error', 'The tenant could not be created. Nothing was saved.');
+        }
+
+        return redirect()
+            ->route('central.tenants.show', $tenant)
+            ->with('success', 'Tenant created.');
+    }
+
+    /**
+     * @param  array<string, list<string>>  $errors
+     */
+    private function backToWizard(StoreTenantRequest $request, string $step, array $errors = []): RedirectResponse
+    {
+        $admin = $request->validated('admin');
+        unset($admin['password'], $admin['password_confirmation']);
+
+        $redirect = redirect()
+            ->route('central.tenants.create')
+            ->with('wizard_step', $step)
+            ->with('draft', [
+                'name' => $request->validated('name'),
+                'domains' => $request->validated('domains'),
+                'admin' => $admin,
+            ]);
+
+        if ($errors !== []) {
+            $redirect->withErrors($errors);
+        }
+
+        return $redirect;
     }
 }

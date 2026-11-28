@@ -4,6 +4,9 @@ namespace Tests\Tenancy;
 
 use App\Enums\CentralRole;
 use App\Models\CentralAdmin;
+use App\Models\Domain;
+use App\Models\Tenant;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use RuntimeException;
@@ -32,6 +35,9 @@ class CreateTenantWizardTest extends TenantTestCase
             'step' => 'details',
             'name' => 'Acme',
         ])->assertRedirect(route('central.login'));
+
+        $this->post(route('central.tenants.store'), $this->payload())
+            ->assertRedirect(route('central.login'));
     }
 
     public function test_support_cannot_open_or_validate_the_wizard(): void
@@ -47,6 +53,10 @@ class CreateTenantWizardTest extends TenantTestCase
                 'step' => 'details',
                 'name' => 'Acme',
             ])
+            ->assertForbidden();
+
+        $this->actingAs($support, 'central')
+            ->post(route('central.tenants.store'), $this->payload())
             ->assertForbidden();
     }
 
@@ -329,6 +339,87 @@ class CreateTenantWizardTest extends TenantTestCase
         $this->assertStringNotContainsString('wizard-secret-password', json_encode(session()->all()));
     }
 
+    public function test_a_super_admin_creates_a_tenant_and_its_admin_can_log_in(): void
+    {
+        $this->tenantIds[] = 'acme_corp';
+
+        $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
+            ->post(route('central.tenants.store'), $this->payload())
+            ->assertRedirect(route('central.tenants.show', 'acme_corp'))
+            ->assertSessionHas('success', 'Tenant created.');
+
+        $tenant = Tenant::query()->find('acme_corp');
+
+        $this->assertNotNull($tenant);
+        $this->assertSame('Acme Corp', $tenant->name);
+        $this->assertSame('acme.platform.test', $tenant->primaryDomain->domain);
+        $this->assertTrue($tenant->primaryDomain->is_primary);
+        $this->assertFalse($tenant->domains->firstWhere('domain', 'acme.example.com')->is_primary);
+
+        $this->post('http://acme.platform.test/login', [
+            'email' => 'ada@acme.test',
+            'password' => 'password',
+        ])->assertRedirect(route('tenant.dashboard'));
+    }
+
+    public function test_a_failed_creation_leaves_nothing_behind(): void
+    {
+        User::creating(function () {
+            throw new RuntimeException('forced failure after the database was created');
+        });
+
+        $this->tenantIds[] = 'acme';
+
+        $response = $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
+            ->post(route('central.tenants.store'), $this->payload('Acme', 'acme', 'wizard-secret-password'));
+
+        $response->assertRedirect(route('central.tenants.create'));
+        $response->assertSessionHas('error', 'The tenant could not be created. Nothing was saved.');
+        $response->assertSessionHas('wizard_step', 'review');
+
+        $draft = session('draft');
+
+        $this->assertSame('Acme', $draft['name']);
+        $this->assertArrayNotHasKey('password', $draft['admin']);
+        $this->assertStringNotContainsString('wizard-secret-password', (string) $response->headers->get('Location'));
+        $this->assertStringNotContainsString('wizard-secret-password', json_encode(session()->all()));
+
+        $this->assertNull(Tenant::query()->find('acme'));
+        $this->assertSame(0, Domain::query()->count());
+        $this->assertFalse($this->databaseExists('wl_test_acme'));
+    }
+
+    public function test_a_final_validation_error_returns_to_the_first_failing_step(): void
+    {
+        $response = $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
+            ->post(route('central.tenants.store'), $this->payload('!!!', 'acme', 'wizard-secret-password'));
+
+        $response->assertRedirect(route('central.tenants.create'));
+        $response->assertSessionHas('wizard_step', 'details');
+        $response->assertSessionHasErrors(['name' => 'The name must produce a tenant id of 1 to 50 characters.']);
+
+        $old = session()->getOldInput();
+
+        $this->assertIsArray($old);
+        $this->assertArrayNotHasKey('password', $old['admin'] ?? []);
+        $this->assertStringNotContainsString('wizard-secret-password', json_encode(session()->all()));
+        $this->assertSame(0, Tenant::query()->count());
+    }
+
+    public function test_an_error_on_a_later_step_returns_to_that_step(): void
+    {
+        $payload = $this->payload();
+        $payload['admin']['email'] = 'not-an-email';
+
+        $response = $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
+            ->post(route('central.tenants.store'), $payload);
+
+        $response->assertRedirect(route('central.tenants.create'));
+        $response->assertSessionHas('wizard_step', 'admin');
+        $response->assertSessionHasErrors(['admin.email']);
+        $this->assertSame(0, Tenant::query()->count());
+    }
+
     public function test_an_unknown_step_is_rejected(): void
     {
         $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
@@ -337,6 +428,40 @@ class CreateTenantWizardTest extends TenantTestCase
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('step');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function payload(string $name = 'Acme Corp', string $label = 'acme', string $password = 'password'): array
+    {
+        return [
+            'name' => $name,
+            'domains' => [
+                ['type' => 'subdomain', 'label' => $label, 'is_primary' => true],
+                ['type' => 'custom', 'domain' => 'acme.example.com', 'is_primary' => false],
+            ],
+            'admin' => [
+                'name' => 'Ada',
+                'email' => 'ada@acme.test',
+                'password' => $password,
+                'password_confirmation' => $password,
+            ],
+        ];
+    }
+
+    private function databaseExists(string $database): bool
+    {
+        if (! str_starts_with($database, 'wl_test_')) {
+            throw new RuntimeException("Refusing to inspect database [{$database}].");
+        }
+
+        $row = DB::selectOne(
+            'select SCHEMA_NAME from information_schema.SCHEMATA where SCHEMA_NAME = ?',
+            [$database],
+        );
+
+        return $row !== null;
     }
 
     private function admin(CentralRole $role): CentralAdmin

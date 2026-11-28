@@ -1,7 +1,267 @@
+import InputError from '@/Components/InputError';
+import InputLabel from '@/Components/InputLabel';
+import PrimaryButton from '@/Components/PrimaryButton';
+import SecondaryButton from '@/Components/SecondaryButton';
+import TextInput from '@/Components/TextInput';
 import CentralLayout from '@/Layouts/CentralLayout';
-import { Head } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 
-export default function Create({ steps }) {
+// A hostname label suggested from the tenant name. The tenant id uses
+// underscores; a subdomain label uses hyphens.
+function suggestLabel(name) {
+    return name
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 63)
+        .replace(/-+$/g, '');
+}
+
+function hostname(row, centralDomain) {
+    if (row.type === 'subdomain') {
+        const label = row.label.trim().toLowerCase();
+
+        return label === '' ? '' : `${label}.${centralDomain}`;
+    }
+
+    return row.domain.trim().toLowerCase();
+}
+
+function firstMessages(errors) {
+    return Object.fromEntries(
+        Object.entries(errors ?? {}).map(([key, value]) => [
+            key,
+            Array.isArray(value) ? value.filter(Boolean).join(' ') : value,
+        ]),
+    );
+}
+
+// Earliest step that owns one of the error keys. admin.name must not match name.
+function firstInvalidStep(keys) {
+    const order = [
+        ['name', 'details'],
+        ['domains', 'domains'],
+        ['admin', 'admin'],
+    ];
+
+    for (const [prefix, step] of order) {
+        if (keys.some((key) => key === prefix || key.startsWith(`${prefix}.`))) {
+            return step;
+        }
+    }
+
+    return 'details';
+}
+
+function initialDomains(draft) {
+    if (!Array.isArray(draft?.domains) || draft.domains.length === 0) {
+        return [{ type: 'subdomain', label: '', domain: '', is_primary: true }];
+    }
+
+    const rows = draft.domains.map((row) => ({
+        type: row.type === 'custom' ? 'custom' : 'subdomain',
+        label: row.label ?? '',
+        domain: row.type === 'custom' ? (row.domain ?? '') : '',
+        is_primary: Boolean(row.is_primary),
+    }));
+
+    if (!rows.some((row) => row.is_primary)) {
+        rows[0].is_primary = true;
+    }
+
+    return rows;
+}
+
+export default function Create({ steps, centralDomain, draft, resumeStep }) {
+    const page = usePage();
+    const startingStep = steps.some((step) => step.key === resumeStep)
+        ? resumeStep
+        : steps[0].key;
+
+    const [stepKey, setStepKey] = useState(startingStep);
+    const [name, setName] = useState(draft?.name ?? '');
+    const [domains, setDomains] = useState(() => initialDomains(draft));
+    const [admin, setAdmin] = useState({
+        name: draft?.admin?.name ?? '',
+        email: draft?.admin?.email ?? '',
+        password: '',
+        password_confirmation: '',
+    });
+    const [suggestion, setSuggestion] = useState(() => suggestLabel(draft?.name ?? ''));
+    const [errors, setErrors] = useState(() => firstMessages(page.props.errors));
+    const [validating, setValidating] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
+
+    const index = Math.max(steps.findIndex((step) => step.key === stepKey), 0);
+    const step = steps[index];
+
+    function payloadFor(key) {
+        if (key === 'details') {
+            return { step: 'details', name };
+        }
+
+        if (key === 'domains') {
+            return { step: 'domains', domains };
+        }
+
+        if (key === 'admin') {
+            return { step: 'admin', admin };
+        }
+
+        return { name, domains, admin };
+    }
+
+    function applySuggestion() {
+        const nextSuggestion = suggestLabel(name);
+
+        setDomains((rows) =>
+            rows.map((row, rowIndex) => {
+                if (rowIndex !== 0 || row.type !== 'subdomain') {
+                    return row;
+                }
+
+                if (row.label === '' || row.label === suggestion) {
+                    return { ...row, label: nextSuggestion };
+                }
+
+                return row;
+            }),
+        );
+        setSuggestion(nextSuggestion);
+    }
+
+    async function next(event) {
+        event.preventDefault();
+        setValidating(true);
+        setErrors({});
+
+        try {
+            await window.axios.post(
+                route('central.tenants.create.validate'),
+                payloadFor(step.key),
+            );
+
+            if (step.key === 'details') {
+                applySuggestion();
+            }
+
+            const following = steps[index + 1];
+
+            if (following) {
+                setStepKey(following.key);
+            }
+        } catch (error) {
+            if (error.response?.status === 422) {
+                setErrors(firstMessages(error.response.data.errors));
+
+                return;
+            }
+
+            throw error;
+        } finally {
+            setValidating(false);
+        }
+    }
+
+    function create(event) {
+        event.preventDefault();
+        setErrors({});
+
+        router.post(route('central.tenants.store'), payloadFor('store'), {
+            // Keep the password in memory when the server rejects a step.
+            // A provisioning failure has no validation errors, so the page
+            // remounts from the draft, which does not include the password.
+            preserveState: (nextPage) =>
+                Object.keys(nextPage.props.errors ?? {}).length > 0,
+            onStart: () => setSubmitting(true),
+            onFinish: () => setSubmitting(false),
+            onError: (pageErrors) => {
+                const messages = firstMessages(pageErrors);
+
+                setErrors(messages);
+                setStepKey(firstInvalidStep(Object.keys(messages)));
+            },
+        });
+    }
+
+    function updateDomain(rowIndex, changes) {
+        setDomains((rows) =>
+            rows.map((row, index) =>
+                index === rowIndex ? { ...row, ...changes } : row,
+            ),
+        );
+    }
+
+    function setPrimary(rowIndex) {
+        setDomains((rows) =>
+            rows.map((row, index) => ({
+                ...row,
+                is_primary: index === rowIndex,
+            })),
+        );
+    }
+
+    function addDomain() {
+        setDomains((rows) => [
+            ...rows,
+            { type: 'subdomain', label: '', domain: '', is_primary: false },
+        ]);
+    }
+
+    function removeDomain(rowIndex) {
+        setDomains((rows) => {
+            const next = rows.filter((_, index) => index !== rowIndex);
+
+            if (next.length > 0 && !next.some((row) => row.is_primary)) {
+                next[0] = { ...next[0], is_primary: true };
+            }
+
+            return next;
+        });
+    }
+
+    // The server sends the step list. A later branding step needs one panel here.
+    const panels = {
+        details: (
+            <Details
+                name={name}
+                setName={setName}
+                error={errors.name}
+            />
+        ),
+        domains: (
+            <Domains
+                domains={domains}
+                centralDomain={centralDomain}
+                suggestion={suggestion}
+                errors={errors}
+                updateDomain={updateDomain}
+                setPrimary={setPrimary}
+                addDomain={addDomain}
+                removeDomain={removeDomain}
+            />
+        ),
+        admin: (
+            <Admin
+                admin={admin}
+                setAdmin={setAdmin}
+                errors={errors}
+            />
+        ),
+        review: (
+            <Review
+                name={name}
+                domains={domains}
+                admin={admin}
+                centralDomain={centralDomain}
+                passwordMissing={admin.password === ''}
+                onEditPassword={() => setStepKey('admin')}
+            />
+        ),
+    };
+
     return (
         <CentralLayout
             header={
@@ -13,16 +273,321 @@ export default function Create({ steps }) {
             <Head title="New tenant" />
 
             <div className="py-12">
-                <div className="mx-auto max-w-3xl sm:px-6 lg:px-8">
-                    <ol className="space-y-2 bg-white p-6 shadow-sm sm:rounded-lg">
-                        {steps.map((step, index) => (
-                            <li key={step.key} className="text-sm text-gray-800">
-                                {index + 1}. {step.label}
+                <div className="mx-auto max-w-3xl space-y-6 sm:px-6 lg:px-8">
+                    <ol className="flex flex-wrap gap-x-6 gap-y-2 bg-white px-6 py-4 shadow-sm sm:rounded-lg">
+                        {steps.map((item, itemIndex) => (
+                            <li
+                                key={item.key}
+                                className={
+                                    item.key === step.key
+                                        ? 'text-sm font-semibold text-gray-900'
+                                        : 'text-sm text-gray-500'
+                                }
+                                aria-current={item.key === step.key ? 'step' : undefined}
+                            >
+                                {itemIndex + 1}. {item.label}
                             </li>
                         ))}
                     </ol>
+
+                    <form
+                        onSubmit={step.key === 'review' ? create : next}
+                        className="space-y-6 bg-white p-6 shadow-sm sm:rounded-lg"
+                    >
+                        {panels[step.key]}
+
+                        <div className="flex items-center gap-4">
+                            {index > 0 && (
+                                <SecondaryButton
+                                    type="button"
+                                    onClick={() => setStepKey(steps[index - 1].key)}
+                                    disabled={validating || submitting}
+                                >
+                                    Back
+                                </SecondaryButton>
+                            )}
+
+                            {step.key === 'review' ? (
+                                <PrimaryButton disabled={submitting || admin.password === ''}>
+                                    Create tenant
+                                </PrimaryButton>
+                            ) : (
+                                <PrimaryButton disabled={validating}>
+                                    Next
+                                </PrimaryButton>
+                            )}
+
+                            <Link
+                                href={route('central.tenants.index')}
+                                className="text-sm text-gray-600 hover:text-gray-900"
+                            >
+                                Cancel
+                            </Link>
+                        </div>
+                    </form>
                 </div>
             </div>
         </CentralLayout>
+    );
+}
+
+function Details({ name, setName, error }) {
+    return (
+        <div>
+            <InputLabel htmlFor="name" value="Tenant name" />
+
+            <TextInput
+                id="name"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                className="mt-1 block w-full"
+                isFocused
+                required
+            />
+
+            <InputError message={error} className="mt-2" />
+        </div>
+    );
+}
+
+function Domains({
+    domains,
+    centralDomain,
+    suggestion,
+    errors,
+    updateDomain,
+    setPrimary,
+    addDomain,
+    removeDomain,
+}) {
+    return (
+        <div className="space-y-6">
+            {domains.map((row, index) => {
+                const shown = hostname(row, centralDomain);
+
+                return (
+                    <div key={index} className="space-y-3 border-b border-gray-100 pb-6">
+                        <div>
+                            <InputLabel
+                                htmlFor={`domain-type-${index}`}
+                                value={`Domain ${index + 1}`}
+                            />
+
+                            <select
+                                id={`domain-type-${index}`}
+                                value={row.type}
+                                onChange={(event) =>
+                                    updateDomain(index, { type: event.target.value })
+                                }
+                                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                            >
+                                <option value="subdomain">
+                                    Subdomain of {centralDomain}
+                                </option>
+                                <option value="custom">Custom domain</option>
+                            </select>
+                        </div>
+
+                        {row.type === 'subdomain' ? (
+                            <div>
+                                <InputLabel
+                                    htmlFor={`domain-label-${index}`}
+                                    value="Label"
+                                />
+
+                                <TextInput
+                                    id={`domain-label-${index}`}
+                                    value={row.label}
+                                    placeholder={index === 0 ? suggestion : ''}
+                                    onChange={(event) =>
+                                        updateDomain(index, { label: event.target.value })
+                                    }
+                                    className="mt-1 block w-full"
+                                    required
+                                />
+
+                                <InputError
+                                    message={errors[`domains.${index}.label`]}
+                                    className="mt-2"
+                                />
+                            </div>
+                        ) : (
+                            <div>
+                                <InputLabel
+                                    htmlFor={`domain-host-${index}`}
+                                    value="Hostname"
+                                />
+
+                                <TextInput
+                                    id={`domain-host-${index}`}
+                                    value={row.domain}
+                                    placeholder="acme.example.com"
+                                    onChange={(event) =>
+                                        updateDomain(index, { domain: event.target.value })
+                                    }
+                                    className="mt-1 block w-full"
+                                    required
+                                />
+                            </div>
+                        )}
+
+                        <p className="text-sm text-gray-700">
+                            {shown !== '' ? shown : 'The full hostname appears here.'}
+                        </p>
+
+                        <InputError
+                            message={errors[`domains.${index}.domain`]}
+                            className="mt-2"
+                        />
+
+                        <label className="flex items-center gap-2 text-sm text-gray-700">
+                            <input
+                                type="radio"
+                                name="primary-domain"
+                                checked={row.is_primary}
+                                onChange={() => setPrimary(index)}
+                            />
+                            Primary
+                        </label>
+
+                        {domains.length > 1 && (
+                            <SecondaryButton
+                                type="button"
+                                onClick={() => removeDomain(index)}
+                            >
+                                Remove
+                            </SecondaryButton>
+                        )}
+                    </div>
+                );
+            })}
+
+            <InputError message={errors.domains} className="mt-2" />
+
+            <SecondaryButton type="button" onClick={addDomain}>
+                Add domain
+            </SecondaryButton>
+        </div>
+    );
+}
+
+function Admin({ admin, setAdmin, errors }) {
+    function update(field, value) {
+        setAdmin({ ...admin, [field]: value });
+    }
+
+    return (
+        <div className="space-y-6">
+            <div>
+                <InputLabel htmlFor="admin-name" value="Name" />
+
+                <TextInput
+                    id="admin-name"
+                    value={admin.name}
+                    onChange={(event) => update('name', event.target.value)}
+                    className="mt-1 block w-full"
+                    isFocused
+                    required
+                />
+
+                <InputError message={errors['admin.name']} className="mt-2" />
+            </div>
+
+            <div>
+                <InputLabel htmlFor="admin-email" value="Email" />
+
+                <TextInput
+                    id="admin-email"
+                    type="email"
+                    value={admin.email}
+                    onChange={(event) => update('email', event.target.value)}
+                    className="mt-1 block w-full"
+                    required
+                />
+
+                <InputError message={errors['admin.email']} className="mt-2" />
+            </div>
+
+            <div>
+                <InputLabel htmlFor="admin-password" value="Password" />
+
+                <TextInput
+                    id="admin-password"
+                    type="password"
+                    value={admin.password}
+                    onChange={(event) => update('password', event.target.value)}
+                    className="mt-1 block w-full"
+                    autoComplete="new-password"
+                    required
+                />
+
+                <InputError message={errors['admin.password']} className="mt-2" />
+            </div>
+
+            <div>
+                <InputLabel
+                    htmlFor="admin-password-confirmation"
+                    value="Confirm password"
+                />
+
+                <TextInput
+                    id="admin-password-confirmation"
+                    type="password"
+                    value={admin.password_confirmation}
+                    onChange={(event) =>
+                        update('password_confirmation', event.target.value)
+                    }
+                    className="mt-1 block w-full"
+                    autoComplete="new-password"
+                    required
+                />
+            </div>
+        </div>
+    );
+}
+
+function Review({ name, domains, admin, centralDomain, passwordMissing, onEditPassword }) {
+    return (
+        <div className="space-y-4 text-sm text-gray-800">
+            <div>
+                <p className="text-gray-500">Tenant name</p>
+                <p>{name}</p>
+            </div>
+
+            <div>
+                <p className="text-gray-500">Domains</p>
+                <ul className="mt-1 space-y-1">
+                    {domains.map((row, index) => (
+                        <li key={index}>
+                            {row.is_primary && (
+                                <span title="Primary" aria-label="Primary domain">
+                                    ★{' '}
+                                </span>
+                            )}
+                            {hostname(row, centralDomain)}
+                        </li>
+                    ))}
+                </ul>
+            </div>
+
+            <div>
+                <p className="text-gray-500">First admin</p>
+                <p>{admin.name}</p>
+                <p>{admin.email}</p>
+            </div>
+
+            {passwordMissing && (
+                <div className="rounded-md bg-yellow-50 p-4 text-yellow-800">
+                    <p>The password was not kept. Enter it again before creating the tenant.</p>
+                    <button
+                        type="button"
+                        onClick={onEditPassword}
+                        className="mt-2 text-sm font-medium text-yellow-900 underline"
+                    >
+                        Enter password
+                    </button>
+                </div>
+            )}
+        </div>
     );
 }

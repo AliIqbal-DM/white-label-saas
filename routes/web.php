@@ -32,6 +32,7 @@ foreach (config('tenancy.central_domains') as $domain) {
                 Route::get('tenants', [TenantController::class, 'index'])->name('tenants.index');
                 Route::get('tenants/create', [TenantCreateController::class, 'create'])->name('tenants.create');
                 Route::post('tenants/create/validate', [TenantCreateController::class, 'validateStep'])->name('tenants.create.validate');
+                Route::post('tenants', [TenantCreateController::class, 'store'])->name('tenants.store');
                 Route::get('tenants/{tenant}/edit', [TenantController::class, 'edit'])->name('tenants.edit');
                 Route::post('tenants/{tenant}/suspend', [TenantStatusController::class, 'suspend'])->name('tenants.suspend');
                 Route::post('tenants/{tenant}/reactivate', [TenantStatusController::class, 'reactivate'])->name('tenants.reactivate');
