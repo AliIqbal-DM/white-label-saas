@@ -10,4 +10,9 @@ export default defineConfig({
         }),
         react(),
     ],
+    server: {
+        cors: {
+            origin: /^https?:\/\/([a-z0-9-]+\.)*test(?::\d+)?$/i,
+        },
+    },
 });
