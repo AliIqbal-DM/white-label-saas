@@ -52,6 +52,21 @@ class CentralLoginTest extends TestCase
         $this->assertGuest('central');
     }
 
+    public function test_central_login_fails_with_the_wrong_password(): void
+    {
+        CentralAdmin::factory()->create([
+            'email' => 'admin@platform.test',
+            'password' => 'password',
+        ]);
+
+        $this->post(route('central.login'), [
+            'email' => 'admin@platform.test',
+            'password' => 'wrong-password',
+        ])->assertSessionHasErrors('email');
+
+        $this->assertGuest('central');
+    }
+
     public function test_login_throttle_key_includes_the_host(): void
     {
         $acme = LoginRequest::create('http://acme.platform.test/login', 'POST', [
