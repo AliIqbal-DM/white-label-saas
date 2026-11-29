@@ -153,6 +153,8 @@ function builtInLinks(abilities) {
         items.push({ label: 'Users', url: route('tenant.users.index'), icon: 'users' });
     }
 
+    items.push({ label: 'My account', url: route('tenant.account.edit'), icon: 'settings' });
+
     return items;
 }
 

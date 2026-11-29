@@ -206,8 +206,14 @@ export default function Edit({ user, roles, ownAccount, canDelete, canSetPasswor
                                     Password
                                 </h2>
                                 <p className="mt-2 text-sm text-gray-600">
-                                    Change your password from My account, where
-                                    your current password is required.
+                                    Change your password on{' '}
+                                    <Link
+                                        href={route('tenant.account.edit')}
+                                        className="font-medium text-brand hover:text-accent"
+                                    >
+                                        My account
+                                    </Link>
+                                    . Your current password is required there.
                                 </p>
                             </section>
                         )

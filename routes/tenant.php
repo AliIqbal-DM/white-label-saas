@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Tenant\AccountController;
 use App\Http\Controllers\Tenant\AuthenticatedSessionController;
 use App\Http\Controllers\Tenant\BrandingAssetController;
 use App\Http\Controllers\Tenant\DashboardController;
@@ -61,5 +62,11 @@ Route::middleware([
         Route::put('users/{user}', [UserController::class, 'update'])->name('users.update');
         Route::put('users/{user}/password', [UserController::class, 'password'])->name('users.password');
         Route::delete('users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
+
+        // Any signed-in tenant user, and only their own row. A role field
+        // is rejected by the form requests.
+        Route::get('account', [AccountController::class, 'edit'])->name('account.edit');
+        Route::put('account/profile', [AccountController::class, 'updateProfile'])->name('account.profile.update');
+        Route::put('account/password', [AccountController::class, 'updatePassword'])->name('account.password.update');
     });
 });

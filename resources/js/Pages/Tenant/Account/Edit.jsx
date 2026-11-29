@@ -1,0 +1,158 @@
+import InputError from '@/Components/InputError';
+import InputLabel from '@/Components/InputLabel';
+import PrimaryButton from '@/Components/PrimaryButton';
+import TextInput from '@/Components/TextInput';
+import TenantLayout from '@/Layouts/TenantLayout';
+import { Head, useForm } from '@inertiajs/react';
+
+export default function Edit({ user }) {
+    const profile = useForm({
+        name: user.name,
+        email: user.email,
+        current_password: '',
+    });
+    const password = useForm({
+        current_password: '',
+        password: '',
+        password_confirmation: '',
+    });
+
+    const saveProfile = (event) => {
+        event.preventDefault();
+
+        profile.put(route('tenant.account.profile.update'), {
+            preserveState: 'errors',
+            onSuccess: () => profile.reset('current_password'),
+        });
+    };
+
+    const savePassword = (event) => {
+        event.preventDefault();
+
+        password.put(route('tenant.account.password.update'), {
+            preserveState: 'errors',
+            onSuccess: () => password.reset(),
+        });
+    };
+
+    return (
+        <TenantLayout>
+            <Head title="My account" />
+
+            <div className="py-8">
+                <div className="mx-auto max-w-3xl space-y-6 sm:px-6 lg:px-8">
+                    <h1 className="text-xl font-semibold text-gray-900">My account</h1>
+
+                    <form
+                        onSubmit={saveProfile}
+                        className="space-y-6 bg-white p-6 shadow-sm sm:rounded-lg"
+                    >
+                        <h2 className="text-lg font-medium text-gray-900">Profile</h2>
+
+                        <div>
+                            <InputLabel htmlFor="name" value="Name" />
+                            <TextInput
+                                id="name"
+                                value={profile.data.name}
+                                onChange={(event) => profile.setData('name', event.target.value)}
+                                className="mt-1 block w-full"
+                                brand
+                                isFocused
+                                required
+                            />
+                            <InputError message={profile.errors.name} className="mt-2" />
+                        </div>
+
+                        <div>
+                            <InputLabel htmlFor="email" value="Email" />
+                            <TextInput
+                                id="email"
+                                type="email"
+                                value={profile.data.email}
+                                onChange={(event) => profile.setData('email', event.target.value)}
+                                className="mt-1 block w-full"
+                                brand
+                                required
+                            />
+                            <InputError message={profile.errors.email} className="mt-2" />
+                        </div>
+
+                        <div>
+                            <InputLabel htmlFor="profile_current_password" value="Current password" />
+                            <TextInput
+                                id="profile_current_password"
+                                type="password"
+                                value={profile.data.current_password}
+                                onChange={(event) => profile.setData('current_password', event.target.value)}
+                                className="mt-1 block w-full"
+                                brand
+                                autoComplete="current-password"
+                                required
+                            />
+                            <InputError message={profile.errors.current_password} className="mt-2" />
+                        </div>
+
+                        <PrimaryButton brand disabled={profile.processing}>
+                            Save profile
+                        </PrimaryButton>
+                    </form>
+
+                    <form
+                        onSubmit={savePassword}
+                        className="space-y-6 bg-white p-6 shadow-sm sm:rounded-lg"
+                    >
+                        <h2 className="text-lg font-medium text-gray-900">Change password</h2>
+
+                        <div>
+                            <InputLabel htmlFor="current_password" value="Current password" />
+                            <TextInput
+                                id="current_password"
+                                type="password"
+                                value={password.data.current_password}
+                                onChange={(event) => password.setData('current_password', event.target.value)}
+                                className="mt-1 block w-full"
+                                brand
+                                autoComplete="current-password"
+                                required
+                            />
+                            <InputError message={password.errors.current_password} className="mt-2" />
+                        </div>
+
+                        <div>
+                            <InputLabel htmlFor="password" value="New password" />
+                            <TextInput
+                                id="password"
+                                type="password"
+                                value={password.data.password}
+                                onChange={(event) => password.setData('password', event.target.value)}
+                                className="mt-1 block w-full"
+                                brand
+                                autoComplete="new-password"
+                                required
+                            />
+                            <InputError message={password.errors.password} className="mt-2" />
+                        </div>
+
+                        <div>
+                            <InputLabel htmlFor="password_confirmation" value="Confirm password" />
+                            <TextInput
+                                id="password_confirmation"
+                                type="password"
+                                value={password.data.password_confirmation}
+                                onChange={(event) => password.setData('password_confirmation', event.target.value)}
+                                className="mt-1 block w-full"
+                                brand
+                                autoComplete="new-password"
+                                required
+                            />
+                        </div>
+
+                        <PrimaryButton brand disabled={password.processing}>
+                            Change password
+                        </PrimaryButton>
+                    </form>
+                </div>
+            </div>
+        </TenantLayout>
+    );
+}
