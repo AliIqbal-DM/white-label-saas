@@ -39,6 +39,11 @@ class User extends Authenticatable
         ];
     }
 
+    public static function normalizeEmail(string $email): string
+    {
+        return strtolower(trim($email));
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === TenantRole::Admin;
