@@ -3,7 +3,7 @@ import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
-import GuestLayout from '@/Layouts/GuestLayout';
+import { TenantGuestLayout } from '@/Layouts/TenantLayout';
 import { Head, useForm } from '@inertiajs/react';
 
 export default function Login() {
@@ -22,7 +22,7 @@ export default function Login() {
     };
 
     return (
-        <GuestLayout>
+        <TenantGuestLayout>
             <Head title="Login" />
 
             <form onSubmit={submit}>
@@ -37,6 +37,7 @@ export default function Login() {
                         className="mt-1 block w-full"
                         autoComplete="username"
                         isFocused={true}
+                        brand
                         onChange={(e) => setData('email', e.target.value)}
                     />
 
@@ -53,6 +54,7 @@ export default function Login() {
                         value={data.password}
                         className="mt-1 block w-full"
                         autoComplete="current-password"
+                        brand
                         onChange={(e) => setData('password', e.target.value)}
                     />
 
@@ -64,20 +66,19 @@ export default function Login() {
                         <Checkbox
                             name="remember"
                             checked={data.remember}
-                            onChange={(e) =>
-                                setData('remember', e.target.checked)
-                            }
+                            brand
+                            onChange={(e) => setData('remember', e.target.checked)}
                         />
-                        <span className="ms-2 text-sm text-gray-600">
-                            Remember me
-                        </span>
+                        <span className="ms-2 text-sm text-gray-600">Remember me</span>
                     </label>
                 </div>
 
                 <div className="mt-4 flex items-center justify-end">
-                    <PrimaryButton disabled={processing}>Log in</PrimaryButton>
+                    <PrimaryButton brand disabled={processing}>
+                        Log in
+                    </PrimaryButton>
                 </div>
             </form>
-        </GuestLayout>
+        </TenantGuestLayout>
     );
 }

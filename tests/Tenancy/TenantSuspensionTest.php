@@ -40,7 +40,7 @@ class TenantSuspensionTest extends TenantTestCase
                 ->assertForbidden()
                 ->assertInertia(fn (Assert $page) => $page
                     ->component('Tenant/Suspended')
-                    ->where('appName', config('app.name')));
+                    ->where('branding.app_name', 'acme'));
         }
 
         app(ReactivateTenant::class)($tenant->fresh());
