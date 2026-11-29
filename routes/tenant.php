@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Tenant\AuthenticatedSessionController;
+use App\Http\Controllers\Tenant\BrandingAssetController;
 use App\Http\Controllers\Tenant\DashboardController;
 use App\Http\Middleware\EnsureTenantIsActive;
 use Illuminate\Support\Facades\Route;
@@ -13,6 +14,17 @@ use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 | Tenant routes. Tenancy is initialized before the session starts
 | (see bootstrap/app.php), so database sessions stay in the tenant database.
 */
+
+// Public files. Inside tenancy initialization, but before EnsureTenantIsActive
+// and auth, so a guest and a suspended tenant can still load the logo.
+// No session: a public cache must not store a Set-Cookie response.
+Route::middleware([
+    InitializeTenancyByDomain::class,
+    PreventAccessFromCentralDomains::class,
+])->group(function () {
+    Route::get('branding/logo', [BrandingAssetController::class, 'logo'])->name('tenant.branding.logo');
+    Route::get('branding/favicon', [BrandingAssetController::class, 'favicon'])->name('tenant.branding.favicon');
+});
 
 Route::middleware([
     'web',
