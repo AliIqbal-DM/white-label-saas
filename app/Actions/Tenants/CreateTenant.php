@@ -54,12 +54,14 @@ class CreateTenant
             }
 
             $tenant->run(function () use ($admin) {
-                User::query()->create([
-                    'name' => $admin['name'],
-                    'email' => $admin['email'],
-                    'password' => $admin['password'],
-                    'role' => TenantRole::Admin,
-                ]);
+                // Role is not mass-assignable. The first account is an admin
+                // because this action sets it, not because the request sent it.
+                $user = new User;
+                $user->name = $admin['name'];
+                $user->email = $admin['email'];
+                $user->password = $admin['password'];
+                $user->role = TenantRole::Admin;
+                $user->save();
             });
 
             if ($branding !== null) {
