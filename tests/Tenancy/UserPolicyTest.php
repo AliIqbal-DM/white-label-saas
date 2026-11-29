@@ -36,7 +36,7 @@ class UserPolicyTest extends TenantTestCase
             $this->assertTrue($adminGate->allows('delete', $other));
             $this->assertFalse($adminGate->allows('delete', $admin));
             $this->assertTrue($adminGate->allows('resetPassword', $other));
-            $this->assertTrue($adminGate->allows('resetPassword', $admin));
+            $this->assertFalse($adminGate->allows('resetPassword', $admin));
 
             $this->assertFalse($memberGate->allows('viewAny', User::class));
             $this->assertFalse($memberGate->allows('view', $other));

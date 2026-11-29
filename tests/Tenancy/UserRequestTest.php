@@ -160,6 +160,16 @@ class UserRequestTest extends TenantTestCase
             } catch (AuthorizationException) {
                 $this->addToAssertionCount(1);
             }
+
+            try {
+                $this->validate(SetUserPasswordRequest::class, 'PUT', '/users/{user}/password', [
+                    'password' => 'new-password',
+                    'password_confirmation' => 'new-password',
+                ], $admin, ['user' => $admin]);
+                $this->fail('An admin was allowed to reset their own password.');
+            } catch (AuthorizationException) {
+                $this->addToAssertionCount(1);
+            }
         });
     }
 

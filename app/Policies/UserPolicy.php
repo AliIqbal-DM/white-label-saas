@@ -40,8 +40,16 @@ class UserPolicy
         return $user->isAdmin();
     }
 
+    /**
+     * Own password changes go through the account page, which asks for
+     * the current password. This ability is only for someone else's account.
+     */
     public function resetPassword(User $user, User $target): bool
     {
+        if ($user->is($target)) {
+            return false;
+        }
+
         return $user->isAdmin();
     }
 }
