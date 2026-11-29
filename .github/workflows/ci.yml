@@ -13,6 +13,9 @@ jobs:
   test:
     runs-on: ubuntu-latest
 
+    # MySQL holds the central test database and the database queue.
+    # Isolation tests call queue:work --stop-when-empty themselves, so
+    # there is no queue-worker service. Redis is for the tagged-cache group.
     services:
       mysql:
         image: mysql:8.0
