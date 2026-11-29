@@ -10,11 +10,22 @@ import CentralLayout from '@/Layouts/CentralLayout';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
-export default function Show({ tenant, abilities, brandingUrl }) {
+export default function Show({
+    tenant,
+    abilities,
+    brandingUrl,
+    users = [],
+    userSearch = '',
+}) {
     const { errors } = usePage().props;
     const [confirmingDelete, setConfirmingDelete] = useState(
         Boolean(errors.name),
     );
+    const [loggingInAs, setLoggingInAs] = useState(null);
+    const userQuery = useForm({
+        search: userSearch,
+    });
+    const impersonateForm = useForm({});
     const deleteForm = useForm({
         name: '',
     });
@@ -40,6 +51,31 @@ export default function Show({ tenant, abilities, brandingUrl }) {
             onSuccess: () => domainForm.reset(),
         });
     };
+
+    const searchUsers = (event) => {
+        event.preventDefault();
+
+        userQuery.get(route('central.tenants.show', tenant.id), {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+        });
+    };
+
+    const confirmLoginAs = (event) => {
+        event.preventDefault();
+
+        // Inertia::location answers with 409 and X-Inertia-Location.
+        // The client follows that as a full visit to the tenant host.
+        impersonateForm.post(
+            route('central.tenants.users.impersonate', [
+                tenant.id,
+                loggingInAs.id,
+            ]),
+        );
+    };
+
+    const canLogInAs = abilities.impersonate && tenant.status === 'active';
 
     return (
         <CentralLayout
@@ -291,6 +327,108 @@ export default function Show({ tenant, abilities, brandingUrl }) {
                         </table>
                     </section>
 
+                    <section className="overflow-hidden bg-white shadow-sm sm:rounded-lg">
+                        <div className="border-b border-gray-200 px-6 py-4">
+                            <h3 className="text-base font-semibold text-gray-900">
+                                Tenant users
+                            </h3>
+                        </div>
+
+                        <form
+                            onSubmit={searchUsers}
+                            className="flex items-end gap-3 border-b border-gray-200 px-6 py-4"
+                        >
+                            <div className="flex-1">
+                                <InputLabel
+                                    htmlFor="user-search"
+                                    value="Search by name or email"
+                                />
+                                <TextInput
+                                    id="user-search"
+                                    value={userQuery.data.search}
+                                    onChange={(event) =>
+                                        userQuery.setData(
+                                            'search',
+                                            event.target.value,
+                                        )
+                                    }
+                                    className="mt-1 block w-full"
+                                />
+                            </div>
+                            <PrimaryButton disabled={userQuery.processing}>
+                                Search
+                            </PrimaryButton>
+                        </form>
+
+                        {abilities.impersonate && tenant.status !== 'active' && (
+                            <p className="px-6 py-4 text-sm text-gray-600">
+                                Reactivate this tenant to log in as a user.
+                            </p>
+                        )}
+
+                        <table className="min-w-full divide-y divide-gray-200 text-sm">
+                            <thead className="bg-gray-50 text-left text-xs uppercase tracking-wider text-gray-500">
+                                <tr>
+                                    <th className="px-6 py-3 font-medium">
+                                        Name
+                                    </th>
+                                    <th className="px-6 py-3 font-medium">
+                                        Email
+                                    </th>
+                                    <th className="px-6 py-3 font-medium">
+                                        Role
+                                    </th>
+                                    {canLogInAs && (
+                                        <th className="px-6 py-3 font-medium">
+                                            <span className="sr-only">
+                                                Actions
+                                            </span>
+                                        </th>
+                                    )}
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-200">
+                                {users.length === 0 ? (
+                                    <tr>
+                                        <td
+                                            colSpan={canLogInAs ? 4 : 3}
+                                            className="px-6 py-4 text-gray-500"
+                                        >
+                                            No users match that search.
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    users.map((user) => (
+                                        <tr key={user.id}>
+                                            <td className="px-6 py-4 text-gray-900">
+                                                {user.name}
+                                            </td>
+                                            <td className="px-6 py-4 text-gray-700">
+                                                {user.email}
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <UserRoleBadge role={user.role} />
+                                            </td>
+                                            {canLogInAs && (
+                                                <td className="px-6 py-4 text-right">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setLoggingInAs(user)
+                                                        }
+                                                        className="text-sm font-medium text-gray-700 hover:text-gray-900"
+                                                    >
+                                                        Log in as
+                                                    </button>
+                                                </td>
+                                            )}
+                                        </tr>
+                                    ))
+                                )}
+                            </tbody>
+                        </table>
+                    </section>
+
                     <Link
                         href={route('central.tenants.index')}
                         className="text-sm text-gray-600 hover:text-gray-900"
@@ -350,6 +488,32 @@ export default function Show({ tenant, abilities, brandingUrl }) {
                     </div>
                 </form>
             </Modal>
+
+            <Modal
+                show={loggingInAs !== null}
+                onClose={() => setLoggingInAs(null)}
+            >
+                <form onSubmit={confirmLoginAs} className="p-6">
+                    <h2 className="text-lg font-medium text-gray-900">
+                        Log in as {loggingInAs?.name}
+                    </h2>
+
+                    <p className="mt-2 text-sm text-gray-600">
+                        You will open {tenant.name} as {loggingInAs?.name}.
+                        The link works once and expires in a minute.
+                    </p>
+
+                    <div className="mt-6 flex justify-end gap-3">
+                        <SecondaryButton onClick={() => setLoggingInAs(null)}>
+                            Cancel
+                        </SecondaryButton>
+
+                        <PrimaryButton disabled={impersonateForm.processing}>
+                            Log in as
+                        </PrimaryButton>
+                    </div>
+                </form>
+            </Modal>
         </CentralLayout>
     );
 }
@@ -366,6 +530,23 @@ function Detail({ label, value }) {
             <dt className="text-sm font-medium text-gray-500">{label}</dt>
             <dd className="text-sm text-gray-900 sm:col-span-2">{value}</dd>
         </div>
+    );
+}
+
+function UserRoleBadge({ role }) {
+    const admin = role === 'admin';
+
+    return (
+        <span
+            className={
+                'inline-flex rounded-full px-2 py-0.5 text-xs font-medium ' +
+                (admin
+                    ? 'bg-indigo-100 text-indigo-800'
+                    : 'bg-gray-100 text-gray-700')
+            }
+        >
+            {admin ? 'Admin' : 'User'}
+        </span>
     );
 }
 

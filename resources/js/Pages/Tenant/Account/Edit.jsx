@@ -3,9 +3,10 @@ import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
 import TenantLayout from '@/Layouts/TenantLayout';
-import { Head, useForm } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 
 export default function Edit({ user }) {
+    const impersonating = Boolean(usePage().props.impersonation);
     const profile = useForm({
         name: user.name,
         email: user.email,
@@ -63,19 +64,25 @@ export default function Edit({ user }) {
                             <InputError message={profile.errors.name} className="mt-2" />
                         </div>
 
-                        <div>
-                            <InputLabel htmlFor="email" value="Email" />
-                            <TextInput
-                                id="email"
-                                type="email"
-                                value={profile.data.email}
-                                onChange={(event) => profile.setData('email', event.target.value)}
-                                className="mt-1 block w-full"
-                                brand
-                                required
-                            />
-                            <InputError message={profile.errors.email} className="mt-2" />
-                        </div>
+                        {impersonating ? (
+                            <p className="rounded-md bg-amber-50 p-4 text-sm text-amber-950">
+                                Email changes are disabled during impersonation.
+                            </p>
+                        ) : (
+                            <div>
+                                <InputLabel htmlFor="email" value="Email" />
+                                <TextInput
+                                    id="email"
+                                    type="email"
+                                    value={profile.data.email}
+                                    onChange={(event) => profile.setData('email', event.target.value)}
+                                    className="mt-1 block w-full"
+                                    brand
+                                    required
+                                />
+                                <InputError message={profile.errors.email} className="mt-2" />
+                            </div>
+                        )}
 
                         <div>
                             <InputLabel htmlFor="profile_current_password" value="Current password" />
@@ -97,6 +104,14 @@ export default function Edit({ user }) {
                         </PrimaryButton>
                     </form>
 
+                    {impersonating ? (
+                        <section className="bg-white p-6 shadow-sm sm:rounded-lg">
+                            <h2 className="text-lg font-medium text-gray-900">Change password</h2>
+                            <p className="mt-2 rounded-md bg-amber-50 p-4 text-sm text-amber-950">
+                                Password changes are disabled during impersonation.
+                            </p>
+                        </section>
+                    ) : (
                     <form
                         onSubmit={savePassword}
                         className="space-y-6 bg-white p-6 shadow-sm sm:rounded-lg"
@@ -151,6 +166,7 @@ export default function Edit({ user }) {
                             Change password
                         </PrimaryButton>
                     </form>
+                    )}
                 </div>
             </div>
         </TenantLayout>
