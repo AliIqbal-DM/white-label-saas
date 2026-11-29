@@ -7,9 +7,11 @@ use App\Actions\Contacts\CreateContact;
 use App\Actions\Contacts\UpdateNote;
 use App\Actions\Users\DeleteUser;
 use App\Exceptions\ContactReassignmentException;
+use App\Models\Contact;
 use App\Models\ContactImport;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
+use Inertia\Testing\AssertableInertia as Assert;
 
 class DeleteUserContactsTest extends TenantTestCase
 {
@@ -96,7 +98,7 @@ class DeleteUserContactsTest extends TenantTestCase
     {
         $tenant = $this->createTenant('acme', 'acme.platform.test');
 
-        $memberId = $tenant->run(function () {
+        [$memberId, $contactId] = $tenant->run(function () {
             $admin = User::query()->firstOrFail();
             $member = User::factory()->create();
             app(CreateContact::class)($admin, 'Admin Ada', 'ada@acme.test', null, null, false);
@@ -115,7 +117,7 @@ class DeleteUserContactsTest extends TenantTestCase
             $this->assertNotNull(User::query()->find($member->id));
             $this->assertSame($member->id, $theirs->refresh()->owner_id);
 
-            return $member->id;
+            return [$member->id, $theirs->id];
         });
 
         $this->post('http://acme.platform.test/login', [
@@ -123,15 +125,28 @@ class DeleteUserContactsTest extends TenantTestCase
             'password' => 'password',
         ])->assertRedirect(route('tenant.dashboard'));
 
-        $this->delete('http://acme.platform.test/users/'.$memberId)
-            ->assertRedirect()
-            ->assertSessionHas(
-                'error',
-                'These contacts use an email you already have. Change one of the emails, then delete the user.',
-            );
+        $this->followingRedirects()
+            ->from('http://acme.platform.test/users')
+            ->delete('http://acme.platform.test/users/'.$memberId)
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Tenant/Users/Index')
+                ->where(
+                    'flash.error',
+                    'These contacts use an email you already have. Change one of the emails, then delete the user.',
+                ));
 
-        $tenant->run(function () use ($memberId) {
-            $this->assertNotNull(User::query()->find($memberId));
+        $tenant->run(function () use ($memberId, $contactId) {
+            $member = User::query()->findOrFail($memberId);
+            $contact = Contact::query()->findOrFail($contactId);
+            $admin = User::query()->where('email', 'admin@example.com')->firstOrFail();
+
+            $this->assertSame($member->id, $contact->owner_id);
+            $this->assertSame('Member Ada', $contact->name);
+            $this->assertSame('ada@acme.test', $contact->email);
+            $this->assertTrue(
+                Contact::query()->where('owner_id', $admin->id)->where('email', 'ada@acme.test')->exists(),
+            );
         });
     }
 }
