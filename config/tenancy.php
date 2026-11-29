@@ -114,6 +114,8 @@ return [
             'local',
             'public',
             // 's3',
+            // 'branding' is not listed. The filesystem bootstrapper re-roots
+            // every disk here, and brand files are saved from the central side.
         ],
 
         /**

@@ -22,8 +22,17 @@ class UploadBrandAssetRequest extends FormRequest
      */
     public function rules(): array
     {
-        $kind = (string) $this->input('kind');
+        return self::rulesFor((string) $this->input('kind'));
+    }
 
+    /**
+     * Shared with the upload action, so a controller and a direct call
+     * reject the same file.
+     *
+     * @return array<string, mixed>
+     */
+    public static function rulesFor(string $kind): array
+    {
         return [
             'kind' => ['required', Rule::in(['logo', 'favicon'])],
             'file' => ['required', 'file', new BrandAssetFile($kind)],
