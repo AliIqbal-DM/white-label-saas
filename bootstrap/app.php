@@ -55,6 +55,10 @@ return Application::configure(basePath: dirname(__DIR__))
             AddQueuedCookiesToResponse::class,
             PreventAccessFromCentralDomains::class,
             InitializeTenancyByDomain::class,
+            // Before the suspension check, which returns a page without
+            // calling further middleware, and before the session starts.
+            // Shared props are closures and run when that page is built.
+            HandleInertiaRequests::class,
             EnsureTenantIsActive::class,
             StartSession::class,
             ShareErrorsFromSession::class,

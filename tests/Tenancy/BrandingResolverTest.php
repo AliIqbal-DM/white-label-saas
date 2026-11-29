@@ -55,6 +55,7 @@ class BrandingResolverTest extends TenantTestCase
         $this->assertSame([
             'app_name' => 'acme',
             'logo_version' => null,
+            'favicon_version' => null,
             'has_logo' => false,
             'has_favicon' => false,
             'primary_color' => '#4F46E5',

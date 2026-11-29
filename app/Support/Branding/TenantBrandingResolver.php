@@ -60,7 +60,8 @@ class TenantBrandingResolver
 
         return [
             'app_name' => $branding?->app_name ?? $tenant->name,
-            'logo_version' => $this->logoVersion($branding),
+            'logo_version' => $this->assetVersion($branding, $branding?->logo_path),
+            'favicon_version' => $this->assetVersion($branding, $branding?->favicon_path),
             'has_logo' => $branding?->logo_path !== null,
             'has_favicon' => $branding?->favicon_path !== null,
             'primary_color' => $primary,
@@ -72,9 +73,12 @@ class TenantBrandingResolver
         ];
     }
 
-    private function logoVersion(?TenantBranding $branding): ?string
+    /**
+     * Changes when the branding row is saved, so a new upload gets a new ?v=.
+     */
+    private function assetVersion(?TenantBranding $branding, ?string $path): ?string
     {
-        if ($branding?->logo_path === null || $branding->updated_at === null) {
+        if ($path === null || $branding?->updated_at === null) {
             return null;
         }
 
