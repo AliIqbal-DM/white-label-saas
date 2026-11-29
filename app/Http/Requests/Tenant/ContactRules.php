@@ -114,7 +114,8 @@ class ContactRules
      */
     public static function phone(): array
     {
-        return ['bail', 'nullable', 'string', 'min:5', 'max:30', 'regex:/^[0-9+\-(). ]+$/'];
+        // At least five digits, and only digits, spaces, and + - ( ) .
+        return ['bail', 'nullable', 'string', 'min:5', 'max:30', 'regex:/^(?=(?:\D*\d){5})[0-9+\-(). ]+$/'];
     }
 
     /**
@@ -164,6 +165,7 @@ class ContactRules
     {
         return [
             'email.unique' => self::DUPLICATE_EMAIL,
+            'phone.regex' => 'The phone must contain at least 5 digits and may only use digits, spaces, and + - ( ) .',
         ];
     }
 }

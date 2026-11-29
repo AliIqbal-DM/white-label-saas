@@ -61,10 +61,11 @@ class ContactRequestTest extends TenantTestCase
             $sameEmail = $this->validate(StoreContactRequest::class, 'POST', '/contacts', [
                 'name' => 'Ada',
                 'email' => 'ada@acme.test',
-                'phone' => '+-(). ',
+                'phone' => '12 345',
             ], $other);
 
             $this->assertSame('ada@acme.test', $sameEmail['email']);
+            $this->assertSame('12 345', $sameEmail['phone']);
 
             try {
                 $this->validate(StoreContactRequest::class, 'POST', '/contacts', [
@@ -97,6 +98,21 @@ class ContactRequestTest extends TenantTestCase
             $this->assertInvalid(StoreContactRequest::class, 'POST', '/contacts', [
                 'name' => 'Ada',
                 'phone' => '555-CALL',
+            ], $owner, ['phone']);
+
+            $this->assertInvalid(StoreContactRequest::class, 'POST', '/contacts', [
+                'name' => 'Ada',
+                'phone' => '+-().',
+            ], $owner, ['phone']);
+
+            $this->assertInvalid(StoreContactRequest::class, 'POST', '/contacts', [
+                'name' => 'Ada',
+                'phone' => '12-34',
+            ], $owner, ['phone']);
+
+            $this->assertInvalid(StoreContactRequest::class, 'POST', '/contacts', [
+                'name' => 'Ada',
+                'phone' => '++1234',
             ], $owner, ['phone']);
         });
     }
