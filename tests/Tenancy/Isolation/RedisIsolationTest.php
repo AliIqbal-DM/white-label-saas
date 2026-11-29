@@ -11,11 +11,16 @@ use PHPUnit\Framework\Attributes\Group;
 use Redis;
 
 /**
- * Proves Stancl's cache tags on a real Redis. The array store used by the
- * other tenancy tests does not support tags: a facade write would throw,
- * or, if it did not tag, it would overwrite the untagged branding entry.
- * Neither result can show that Acme's tagged key is invisible to Globex
- * while BrandingCache still reads its own untagged key.
+ * Proves Stancl's cache tags on one Redis database.
+ *
+ * The other tenancy tests use the array store. That store supports tags,
+ * so a facade write inside a tenant does not throw. It still cannot prove
+ * this. CacheTenancyBootstrapper replaces the cache manager on each
+ * bootstrap, and an array store only keeps the values held by that object.
+ * Tagged writes disappear when tenancy ends, and they never share storage
+ * with the repository BrandingCache captured at boot. Redis is one store
+ * for both, so Acme's tagged key and the untagged branding entry can be
+ * read side by side.
  */
 #[Group('redis')]
 class RedisIsolationTest extends IsolationTestCase

@@ -3,18 +3,41 @@
 namespace Tests\Tenancy\Isolation;
 
 use App\Jobs\ImportContactsJob;
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Stancl\Tenancy\CacheManager;
 use Tests\Tenancy\RemovesTenantImportFiles;
 
 /**
- * Cache facade tagging needs Redis. The array store used by the rest of
- * this suite cannot apply Stancl's tenant tags, so that case lives in
- * RedisIsolationTest.
+ * Storage paths and queue payloads.
+ *
+ * phpunit.tenancy.xml sets CACHE_STORE to array. Laravel's array store
+ * supports tags, and a Cache facade call inside a tenant does not throw.
+ * Stancl still tags that call. Each tenancy bootstrap builds a new array
+ * store, so those tagged keys are not one shared store. RedisIsolationTest
+ * is the case that reads two tenants' tags from one Redis database.
  */
 class InfrastructureIsolationTest extends IsolationTestCase
 {
     use RemovesTenantImportFiles;
+
+    public function test_an_array_store_facade_write_inside_a_tenant_does_not_throw(): void
+    {
+        $this->assertSame('array', config('cache.default'));
+        $this->tenants();
+
+        $this->acme->run(function () {
+            $this->assertInstanceOf(CacheManager::class, $this->app['cache']);
+            $this->assertInstanceOf(ArrayStore::class, Cache::getStore());
+            $this->assertTrue(Cache::supportsTags());
+
+            Cache::put('marker', 'from-acme', 60);
+
+            $this->assertSame('from-acme', Cache::get('marker'));
+        });
+    }
 
     public function test_the_local_disk_writes_into_the_tenant_directory(): void
     {
