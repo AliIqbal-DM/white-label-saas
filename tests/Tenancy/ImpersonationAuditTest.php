@@ -2,12 +2,121 @@
 
 namespace Tests\Tenancy;
 
+use App\Enums\CentralRole;
+use App\Enums\ImpersonationContext;
 use App\Enums\ImpersonationEndReason;
+use App\Enums\ImpersonatorType;
+use App\Enums\TenantRole;
+use App\Models\CentralAdmin;
 use App\Models\ImpersonationLog;
+use App\Models\Tenant;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
 use LogicException;
 
 class ImpersonationAuditTest extends TenantTestCase
 {
+    public function test_starting_a_central_impersonation_writes_one_audit_row(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test', [
+            'name' => 'Ada',
+            'email' => 'ada@acme.test',
+        ]);
+        $tenant->update(['name' => 'Acme Incorporated']);
+        $beaId = $tenant->run(function () {
+            return User::factory()->user()->create([
+                'name' => 'Bea Member',
+                'email' => 'bea@acme.test',
+                'role' => TenantRole::User,
+            ])->id;
+        });
+        $admin = CentralAdmin::factory()->create([
+            'name' => 'Sam Support',
+            'email' => 'sam@platform.test',
+            'role' => CentralRole::Support,
+        ]);
+
+        $url = $this->start($admin, $tenant, (int) $beaId);
+
+        $redeem = $this->withServerVariables([
+            'REMOTE_ADDR' => '203.0.113.44',
+            'HTTP_USER_AGENT' => 'AuditBrowser/2.0',
+        ])->get($url);
+
+        $redeem->assertRedirect('http://acme.platform.test/dashboard');
+
+        $this->assertSame(1, ImpersonationLog::query()->count());
+
+        $log = ImpersonationLog::query()->firstOrFail();
+        $session = $this->impersonation($tenant, $redeem);
+
+        $this->assertSame('acme', $log->tenant_id);
+        $this->assertSame('Acme Incorporated', $log->tenant_name);
+        $this->assertSame(ImpersonationContext::Central, $log->context);
+        $this->assertSame(ImpersonatorType::CentralAdmin, $log->impersonator_type);
+        $this->assertSame($admin->id, $log->impersonator_id);
+        $this->assertSame('Sam Support', $log->impersonator_name);
+        $this->assertSame('sam@platform.test', $log->impersonator_email);
+        $this->assertSame((string) $beaId, $log->target_user_id);
+        $this->assertSame('Bea Member', $log->target_name);
+        $this->assertSame('bea@acme.test', $log->target_email);
+        $this->assertSame('user', $log->target_role);
+        $this->assertTrue($log->started_at->equalTo($session['started_at']));
+        $this->assertNull($log->ended_at);
+        $this->assertNull($log->ended_reason);
+        $this->assertSame('203.0.113.44', $log->ip_address);
+        $this->assertSame('AuditBrowser/2.0', $log->user_agent);
+        $this->assertSame($log->id, $session['audit_log_id']);
+    }
+
+    public function test_history_survives_deleting_the_user_and_the_tenant(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test', [
+            'name' => 'Ada',
+            'email' => 'ada@acme.test',
+        ]);
+        $tenant->update(['name' => 'Acme Incorporated']);
+        $beaId = $tenant->run(function () {
+            return User::factory()->user()->create([
+                'name' => 'Bea Member',
+                'email' => 'bea@acme.test',
+            ])->id;
+        });
+        $admin = CentralAdmin::factory()->create([
+            'name' => 'Sam Support',
+            'email' => 'sam@platform.test',
+            'role' => CentralRole::Support,
+        ]);
+
+        $this->get($this->start($admin, $tenant, (int) $beaId))
+            ->assertRedirect('http://acme.platform.test/dashboard');
+
+        $logId = ImpersonationLog::query()->value('id');
+        $this->assertNotNull($logId);
+
+        $tenant->run(function () use ($beaId) {
+            User::query()->whereKey($beaId)->delete();
+            $this->assertNull(User::query()->find($beaId));
+        });
+
+        if (tenancy()->initialized) {
+            tenancy()->end();
+        }
+
+        $tenant->delete();
+        $this->assertNull(Tenant::query()->find('acme'));
+
+        $log = ImpersonationLog::query()->find($logId);
+
+        $this->assertNotNull($log);
+        $this->assertSame('acme', $log->tenant_id);
+        $this->assertSame('Acme Incorporated', $log->tenant_name);
+        $this->assertSame('Bea Member', $log->target_name);
+        $this->assertSame('bea@acme.test', $log->target_email);
+        $this->assertSame((string) $beaId, $log->target_user_id);
+    }
+
     public function test_an_open_log_can_be_ended_once_and_nothing_else_can_change(): void
     {
         $log = $this->openLog();
@@ -43,6 +152,61 @@ class ImpersonationAuditTest extends TenantTestCase
         } catch (LogicException) {
             $this->assertNotNull(ImpersonationLog::query()->find($log->id));
         }
+    }
+
+    private function start(CentralAdmin $admin, Tenant $tenant, int $userId): string
+    {
+        $response = $this->actingAs($admin, 'central')->post(
+            route('central.tenants.users.impersonate', ['tenant' => $tenant, 'user' => $userId]),
+            [],
+            ['X-Inertia' => 'true'],
+        );
+
+        $response->assertStatus(409);
+
+        $url = (string) $response->headers->get('X-Inertia-Location');
+        $this->assertNotSame('', $url);
+
+        $this->discardSession();
+
+        return $url;
+    }
+
+    /**
+     * A central request resolves the session handler on the platform
+     * database. Drop it so the next tenant request builds a handler
+     * after tenancy is initialized, which is what a real browser does.
+     */
+    private function discardSession(): void
+    {
+        $this->app['auth']->forgetGuards();
+
+        if ($this->app->resolved('session')) {
+            $this->app->make('session')->forgetDrivers();
+        }
+
+        $this->app->forgetInstance('session.store');
+        $this->app->forgetInstance('redirect');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function impersonation(Tenant $tenant, TestResponse $response): array
+    {
+        $sessionId = $response->getCookie(config('session.cookie'))->getValue();
+
+        $payload = $tenant->run(function () use ($sessionId) {
+            return DB::table('sessions')->where('id', $sessionId)->value('payload');
+        });
+
+        $this->assertIsString($payload);
+
+        $data = unserialize(base64_decode($payload));
+        $this->assertIsArray($data);
+        $this->assertIsArray($data['impersonation'] ?? null);
+
+        return $data['impersonation'];
     }
 
     private function openLog(): ImpersonationLog

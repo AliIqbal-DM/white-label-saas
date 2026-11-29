@@ -38,7 +38,10 @@ class ImpersonationController extends Controller
         $impersonatorId = $impersonationToken->impersonator_id;
         $impersonatorType = (string) $impersonationToken->impersonator_type;
         $targetUserId = (string) $impersonationToken->user_id;
-        $impersonatorName = CentralAdmin::query()->find($impersonatorId)?->name;
+        // Name and email are snapshotted onto the session before the audit
+        // listener runs. The listener reads them from there, not from a
+        // second lookup, so the row matches what this request decided.
+        $impersonator = CentralAdmin::query()->find($impersonatorId);
 
         $response = UserImpersonation::makeResponse($impersonationToken);
 
@@ -47,7 +50,8 @@ class ImpersonationController extends Controller
         Impersonation::remember([
             'impersonator_type' => $impersonatorType,
             'impersonator_id' => $impersonatorId === null ? null : (int) $impersonatorId,
-            'impersonator_name' => $impersonatorName,
+            'impersonator_name' => $impersonator?->name,
+            'impersonator_email' => $impersonator?->email,
             'target_user_id' => $targetUserId,
             'context' => 'central',
             'started_at' => $startedAt,
