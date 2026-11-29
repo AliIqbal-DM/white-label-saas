@@ -328,12 +328,4 @@ Before a pull request: run both test suites and `vendor/bin/pint`. `git log main
 
 ## What I learned
 
-<!--
-Answer these in your own words. Leave this comment in place until you replace it with that writing.
-
-- What multi-tenancy is, and how a request finds its tenant.
-- Why the central and tenant guards and sessions are separate.
-- The cache trap: what gets tagged, why the branding cache does not use that tagged store, and what the array store in the tenancy tests actually does.
-- How impersonation stays safe.
-- What you would do differently.
--->
+Multitenancy is when one app and codebase serves many tenants. Each tenants data is isolated and each one gets its own branding and domain. Central app is used by the central admins. The central db has the data of central admins and tenants. Each tenant has their own db. A tenant can also have more than one domain, but it needs to have one primary domain. There are many risks in impersonation, so it should be handled with caution, and the audit log tracks all the impersonation attempts that started, from start to end.
