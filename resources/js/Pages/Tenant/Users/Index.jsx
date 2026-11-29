@@ -1,4 +1,5 @@
 import Modal from '@/Components/Modal';
+import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import DangerButton from '@/Components/DangerButton';
 import TextInput from '@/Components/TextInput';
@@ -12,7 +13,9 @@ export default function Index({ users, filters }) {
         role: filters.role ?? 'all',
     });
     const [deleting, setDeleting] = useState(null);
+    const [loggingInAs, setLoggingInAs] = useState(null);
     const remove = useForm({});
+    const impersonate = useForm({});
 
     const submit = (event) => {
         event.preventDefault();
@@ -39,6 +42,12 @@ export default function Index({ users, filters }) {
             preserveScroll: true,
             onFinish: () => setDeleting(null),
         });
+    };
+
+    const confirmLoginAs = (event) => {
+        event.preventDefault();
+
+        impersonate.post(route('tenant.users.impersonate', loggingInAs.id));
     };
 
     return (
@@ -153,6 +162,17 @@ export default function Index({ users, filters }) {
                                                 >
                                                     Edit
                                                 </Link>
+                                                {user.canImpersonate && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setLoggingInAs(user)
+                                                        }
+                                                        className="text-brand hover:text-accent"
+                                                    >
+                                                        Log in as
+                                                    </button>
+                                                )}
                                                 {user.canDelete && (
                                                     <button
                                                         type="button"
@@ -175,6 +195,35 @@ export default function Index({ users, filters }) {
                     </div>
                 </div>
             </div>
+
+            <Modal
+                show={loggingInAs !== null}
+                onClose={() => setLoggingInAs(null)}
+            >
+                <form onSubmit={confirmLoginAs} className="p-6">
+                    <h2 className="text-lg font-medium text-gray-900">
+                        Log in as {loggingInAs?.name}
+                    </h2>
+
+                    <p className="mt-2 text-sm text-gray-600">
+                        You will be signed in as {loggingInAs?.name}. Stop
+                        returns you to this page.
+                    </p>
+
+                    <div className="mt-6 flex justify-end gap-3">
+                        <SecondaryButton onClick={() => setLoggingInAs(null)}>
+                            Cancel
+                        </SecondaryButton>
+
+                        <PrimaryButton
+                            brand
+                            disabled={impersonate.processing}
+                        >
+                            Log in as
+                        </PrimaryButton>
+                    </div>
+                </form>
+            </Modal>
 
             <Modal
                 show={deleting !== null}
