@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Models\User;
+use Closure;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * While a central admin is impersonating, password and email changes are
+ * refused on every account, not only the signed-in one.
+ *
+ * This is stricter than the brief's wording on purpose. An impersonated
+ * admin could otherwise set a password or email on someone else and take
+ * over that account. Name and role changes stay allowed.
+ */
+class PreventWhileImpersonating
+{
+    public function handle(Request $request, Closure $next): Response
+    {
+        if (! is_array($request->session()->get('impersonation'))) {
+            return $next($request);
+        }
+
+        if ($request->routeIs('tenant.account.password.update', 'tenant.users.password')) {
+            return $this->deny('You cannot change a password while impersonating.');
+        }
+
+        if ($request->routeIs('tenant.account.profile.update', 'tenant.users.update') && $this->emailIsChanging($request)) {
+            return $this->deny('You cannot change an email address while impersonating.');
+        }
+
+        return $next($request);
+    }
+
+    private function deny(string $message): Response
+    {
+        session()->flash('error', $message);
+
+        return response($message, 403);
+    }
+
+    private function emailIsChanging(Request $request): bool
+    {
+        if (! $request->exists('email')) {
+            return false;
+        }
+
+        $current = $this->currentEmail($request);
+
+        if ($current === null) {
+            return true;
+        }
+
+        return User::normalizeEmail((string) $request->input('email')) !== $current;
+    }
+
+    private function currentEmail(Request $request): ?string
+    {
+        if ($request->routeIs('tenant.account.profile.update')) {
+            $email = $request->user('tenant')?->email;
+
+            return is_string($email) ? User::normalizeEmail($email) : null;
+        }
+
+        $user = $request->route('user');
+
+        if (! $user instanceof User) {
+            $user = User::query()->find($user);
+        }
+
+        if (! $user instanceof User) {
+            return null;
+        }
+
+        return User::normalizeEmail($user->email);
+    }
+}

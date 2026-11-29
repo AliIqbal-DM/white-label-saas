@@ -9,8 +9,10 @@ use App\Http\Controllers\Tenant\ContactController;
 use App\Http\Controllers\Tenant\ContactImportController;
 use App\Http\Controllers\Tenant\ContactNoteController;
 use App\Http\Controllers\Tenant\DashboardController;
+use App\Http\Controllers\Tenant\ImpersonationController;
 use App\Http\Controllers\Tenant\UserController;
 use App\Http\Middleware\EnsureTenantIsActive;
+use App\Http\Middleware\PreventWhileImpersonating;
 use App\Http\Middleware\UseTenantGuard;
 use Illuminate\Support\Facades\Route;
 use Stancl\Tenancy\Middleware\InitializeTenancyByDomain;
@@ -32,6 +34,18 @@ Route::middleware([
     Route::get('branding/favicon', [BrandingAssetController::class, 'favicon'])->name('tenant.branding.favicon');
 });
 
+// Stop stays out of EnsureTenantIsActive. A tenant suspended after the
+// session started must still be able to end the impersonation.
+Route::middleware([
+    'web',
+    InitializeTenancyByDomain::class,
+    PreventAccessFromCentralDomains::class,
+    UseTenantGuard::class,
+])->group(function () {
+    Route::post('impersonation/stop', [ImpersonationController::class, 'stop'])
+        ->name('tenant.impersonation.stop');
+});
+
 Route::middleware([
     'web',
     InitializeTenancyByDomain::class,
@@ -43,6 +57,11 @@ Route::middleware([
     UseTenantGuard::class,
 ])->name('tenant.')->group(function () {
     Route::get('/', fn () => redirect()->route('tenant.dashboard'));
+
+    // Not guest and not auth. A central admin's browser has no tenant
+    // session yet. The token is what signs them in.
+    Route::get('impersonate/{token}', [ImpersonationController::class, 'redeem'])
+        ->name('impersonate');
 
     Route::middleware('guest:tenant')->group(function () {
         Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('login');
@@ -85,14 +104,22 @@ Route::middleware([
         Route::get('users/create', [UserController::class, 'create'])->name('users.create');
         Route::post('users', [UserController::class, 'store'])->name('users.store');
         Route::get('users/{user}/edit', [UserController::class, 'edit'])->name('users.edit');
-        Route::put('users/{user}', [UserController::class, 'update'])->name('users.update');
-        Route::put('users/{user}/password', [UserController::class, 'password'])->name('users.password');
+        Route::put('users/{user}', [UserController::class, 'update'])
+            ->middleware(PreventWhileImpersonating::class)
+            ->name('users.update');
+        Route::put('users/{user}/password', [UserController::class, 'password'])
+            ->middleware(PreventWhileImpersonating::class)
+            ->name('users.password');
         Route::delete('users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
 
         // Any signed-in tenant user, and only their own row. A role field
         // is rejected by the form requests.
         Route::get('account', [AccountController::class, 'edit'])->name('account.edit');
-        Route::put('account/profile', [AccountController::class, 'updateProfile'])->name('account.profile.update');
-        Route::put('account/password', [AccountController::class, 'updatePassword'])->name('account.password.update');
+        Route::put('account/profile', [AccountController::class, 'updateProfile'])
+            ->middleware(PreventWhileImpersonating::class)
+            ->name('account.profile.update');
+        Route::put('account/password', [AccountController::class, 'updatePassword'])
+            ->middleware(PreventWhileImpersonating::class)
+            ->name('account.password.update');
     });
 });
