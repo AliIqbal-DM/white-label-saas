@@ -2,13 +2,12 @@
 
 namespace App\Http\Controllers\Tenant;
 
-use App\Events\ImpersonationEnded;
+use App\Actions\Impersonation\EndImpersonation;
 use App\Events\ImpersonationStarted;
 use App\Http\Controllers\Controller;
 use App\Models\CentralAdmin;
-use Illuminate\Http\RedirectResponse;
+use App\Support\Impersonation;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Stancl\Tenancy\Database\Models\ImpersonationToken;
 use Stancl\Tenancy\Features\UserImpersonation;
 use Symfony\Component\HttpFoundation\Response;
@@ -26,7 +25,7 @@ class ImpersonationController extends Controller
      */
     public function redeem(Request $request, string $token): Response
     {
-        if (is_array($request->session()->get('impersonation'))) {
+        if (Impersonation::active()) {
             return response('Stop the current impersonation first.', 403);
         }
 
@@ -45,7 +44,7 @@ class ImpersonationController extends Controller
 
         $startedAt = now()->toIso8601String();
 
-        $request->session()->put('impersonation', [
+        Impersonation::remember([
             'impersonator_type' => $impersonatorType,
             'impersonator_id' => $impersonatorId === null ? null : (int) $impersonatorId,
             'impersonator_name' => $impersonatorName,
@@ -73,40 +72,12 @@ class ImpersonationController extends Controller
      * Outside the suspension check, so a tenant suspended after the
      * impersonation started can still be left.
      */
-    public function stop(Request $request): RedirectResponse
+    public function stop(EndImpersonation $end): Response
     {
-        $impersonation = $request->session()->get('impersonation');
-
-        if (! is_array($impersonation)) {
+        if (! Impersonation::active()) {
             return redirect()->route('tenant.dashboard');
         }
 
-        $this->stopImpersonating();
-
-        $request->session()->forget('impersonation');
-
-        $endedAt = now()->toIso8601String();
-
-        event(new ImpersonationEnded(
-            tenantId: (string) tenant()->getTenantKey(),
-            targetUserId: (string) ($impersonation['target_user_id'] ?? ''),
-            impersonatorType: (string) ($impersonation['impersonator_type'] ?? ''),
-            impersonatorId: (int) ($impersonation['impersonator_id'] ?? 0),
-            context: (string) ($impersonation['context'] ?? 'central'),
-            startedAt: (string) ($impersonation['started_at'] ?? $endedAt),
-            endedAt: $endedAt,
-        ));
-
-        return redirect()->away(central_url('/tenants/'.tenant()->getTenantKey()));
-    }
-
-    /**
-     * v3.10 UserImpersonation has no stopImpersonating(). On 4.x that method
-     * logs out the guard stored in the session. This flow always logged in
-     * the tenant guard, so that is the guard logged out.
-     */
-    private function stopImpersonating(): void
-    {
-        Auth::guard('tenant')->logout();
+        return $end();
     }
 }
