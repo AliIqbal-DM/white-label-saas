@@ -114,8 +114,9 @@ class UserSessionTest extends TenantTestCase
         $sessionId = $login->getCookie(config('session.cookie'))->getValue();
 
         $tenant->run(function () use ($sessionId) {
+            $admin = User::query()->where('email', 'admin@example.com')->firstOrFail();
             $user = User::query()->where('email', 'ada@acme.test')->firstOrFail();
-            app(DeleteUser::class)($user);
+            app(DeleteUser::class)($user, $admin);
 
             $this->assertDatabaseMissing('sessions', ['id' => $sessionId]);
         });

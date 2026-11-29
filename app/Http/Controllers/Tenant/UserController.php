@@ -7,6 +7,7 @@ use App\Actions\Users\DeleteUser;
 use App\Actions\Users\SetUserPassword;
 use App\Actions\Users\UpdateUser;
 use App\Enums\TenantRole;
+use App\Exceptions\ContactReassignmentException;
 use App\Exceptions\LastAdminException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Tenant\DeleteUserRequest;
@@ -130,9 +131,15 @@ class UserController extends Controller
     {
         $this->authorize('delete', $user);
 
+        $actor = $request->user('tenant');
+
+        if (! $actor instanceof User) {
+            abort(403);
+        }
+
         try {
-            $deleteUser($user);
-        } catch (LastAdminException $exception) {
+            $deleteUser($user, $actor);
+        } catch (LastAdminException|ContactReassignmentException $exception) {
             return back()->with('error', $exception->getMessage());
         }
 
