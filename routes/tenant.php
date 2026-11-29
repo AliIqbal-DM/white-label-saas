@@ -6,6 +6,7 @@ use App\Http\Controllers\Tenant\AuthenticatedSessionController;
 use App\Http\Controllers\Tenant\BrandingAssetController;
 use App\Http\Controllers\Tenant\DashboardController;
 use App\Http\Middleware\EnsureTenantIsActive;
+use App\Http\Middleware\UseTenantGuard;
 use Illuminate\Support\Facades\Route;
 use Stancl\Tenancy\Middleware\InitializeTenancyByDomain;
 use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
@@ -33,6 +34,8 @@ Route::middleware([
     // After the tenant is known, and before guest or auth middleware,
     // so a suspended account cannot open login or stay signed in.
     EnsureTenantIsActive::class,
+    // Before the session is saved, including on login. See UseTenantGuard.
+    UseTenantGuard::class,
 ])->name('tenant.')->group(function () {
     Route::get('/', fn () => redirect()->route('tenant.dashboard'));
 
@@ -41,9 +44,8 @@ Route::middleware([
         Route::post('login', [AuthenticatedSessionController::class, 'store']);
     });
 
-    // auth:tenant calls Auth::shouldUse('tenant') for the rest of this
-    // request. Gate reads that default guard, so a policy sees the tenant
-    // user here and a central admin on central routes.
+    // auth:tenant selects the tenant guard again once someone is signed in,
+    // which is what Gate reads for the policies on these routes.
     Route::middleware('auth:tenant')->group(function () {
         Route::get('dashboard', DashboardController::class)->name('dashboard');
         Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');

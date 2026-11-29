@@ -13,6 +13,8 @@ class DeleteUser
         $this->withLockedAdmins($user, function (User $locked, int $adminCount) {
             $this->guardLastAdmin($locked, $adminCount, true);
 
+            app(RevokeUserSessions::class)($locked);
+
             $locked->delete();
         });
     }
