@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\TenantRole;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
 /**
@@ -52,5 +53,10 @@ class User extends Authenticatable
     public function isUser(): bool
     {
         return $this->role === TenantRole::User;
+    }
+
+    public function contacts(): HasMany
+    {
+        return $this->hasMany(Contact::class, 'owner_id');
     }
 }
