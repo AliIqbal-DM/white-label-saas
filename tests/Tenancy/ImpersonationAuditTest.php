@@ -214,6 +214,83 @@ class ImpersonationAuditTest extends TenantTestCase
             ->assertRedirect(route('tenant.login'));
     }
 
+    public function test_the_time_limit_ends_an_impersonation_as_expired(): void
+    {
+        $this->assertSame(60, config('impersonation.max_minutes'));
+
+        [$tenant, $admin, $userId, $redeem] = $this->impersonate();
+
+        $this->travel(61)->minutes();
+
+        $expired = $this->replaySession($redeem)
+            ->get('http://acme.platform.test/dashboard');
+
+        $expired->assertRedirect(central_url('/tenants/acme'));
+        $expired->assertSessionMissing('impersonation');
+
+        $log = ImpersonationLog::query()->firstOrFail();
+        $this->assertSame(ImpersonationEndReason::Expired, $log->ended_reason);
+        $this->assertNotNull($log->ended_at);
+        $this->assertGuest('tenant');
+
+        $this->discardSession();
+
+        $again = $this->get($this->start($admin, $tenant, $userId))
+            ->assertRedirect('http://acme.platform.test/dashboard');
+
+        $this->travel(61)->minutes();
+
+        // An Inertia GET without the current asset version is rewritten into
+        // a reload of this URL, which would hide the central redirect.
+        $inertia = $this->replaySession($again)->get(
+            'http://acme.platform.test/dashboard',
+            $this->inertiaHeaders(),
+        );
+
+        $inertia->assertStatus(409);
+        $this->assertSame(central_url('/tenants/acme'), $inertia->headers->get('X-Inertia-Location'));
+        $this->assertSame(2, ImpersonationLog::query()->count());
+        $this->assertTrue(
+            ImpersonationLog::query()->whereNull('ended_at')->doesntExist(),
+        );
+        $this->assertSame(
+            2,
+            ImpersonationLog::query()->where('ended_reason', ImpersonationEndReason::Expired)->count(),
+        );
+    }
+
+    public function test_an_impersonation_inside_the_limit_stays_open(): void
+    {
+        [, , , $redeem] = $this->impersonate();
+
+        $this->travel(59)->minutes();
+
+        $this->replaySession($redeem)
+            ->get('http://acme.platform.test/dashboard')
+            ->assertOk();
+
+        $this->assertNull(ImpersonationLog::query()->firstOrFail()->ended_at);
+        $this->assertAuthenticated('tenant');
+    }
+
+    public function test_the_time_limit_does_not_end_a_normal_session(): void
+    {
+        $this->createTenant('acme', 'acme.platform.test', [
+            'email' => 'ada@acme.test',
+        ]);
+
+        $this->post('http://acme.platform.test/login', [
+            'email' => 'ada@acme.test',
+            'password' => 'password',
+        ])->assertRedirect(route('tenant.dashboard'));
+
+        $this->travel(61)->minutes();
+
+        $this->get('http://acme.platform.test/dashboard')->assertOk();
+        $this->assertAuthenticated('tenant');
+        $this->assertSame(0, ImpersonationLog::query()->count());
+    }
+
     public function test_an_open_log_can_be_ended_once_and_nothing_else_can_change(): void
     {
         $log = $this->openLog();
@@ -284,6 +361,19 @@ class ImpersonationAuditTest extends TenantTestCase
                 'payload' => base64_encode(serialize($data)),
             ]);
         });
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function inertiaHeaders(): array
+    {
+        $manifest = public_path('build/manifest.json');
+
+        return [
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => is_file($manifest) ? (string) hash_file('xxh128', $manifest) : '',
+        ];
     }
 
     private function start(CentralAdmin $admin, Tenant $tenant, int $userId): string

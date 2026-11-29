@@ -11,6 +11,7 @@ use App\Http\Controllers\Tenant\ContactNoteController;
 use App\Http\Controllers\Tenant\DashboardController;
 use App\Http\Controllers\Tenant\ImpersonationController;
 use App\Http\Controllers\Tenant\UserController;
+use App\Http\Middleware\EnforceImpersonationLimit;
 use App\Http\Middleware\EnsureTenantIsActive;
 use App\Http\Middleware\PreventWhileImpersonating;
 use App\Http\Middleware\UseTenantGuard;
@@ -70,7 +71,8 @@ Route::middleware([
 
     // auth:tenant selects the tenant guard again once someone is signed in,
     // which is what Gate reads for the policies on these routes.
-    Route::middleware('auth:tenant')->group(function () {
+    // The limit runs after auth, so only a signed-in impersonation is checked.
+    Route::middleware(['auth:tenant', EnforceImpersonationLimit::class])->group(function () {
         Route::get('dashboard', DashboardController::class)->name('dashboard');
         Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 
