@@ -74,5 +74,10 @@ jobs:
       - name: Run tenancy tests
         run: vendor/bin/phpunit --configuration=phpunit.tenancy.xml
 
+      - name: Run redis isolation tests
+        env:
+          REDIS_TESTS: "1"
+        run: vendor/bin/phpunit --configuration=phpunit.tenancy.xml --group redis
+
       - name: Check formatting
         run: vendor/bin/pint --test
