@@ -12,6 +12,8 @@ use App\Models\CentralAdmin;
 use App\Models\ImpersonationLog;
 use App\Models\Tenant;
 use App\Models\User;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
@@ -291,6 +293,57 @@ class ImpersonationAuditTest extends TenantTestCase
         $this->assertSame(0, ImpersonationLog::query()->count());
     }
 
+    public function test_the_stale_command_closes_old_open_rows_and_leaves_recent_ones(): void
+    {
+        $this->travelTo('2026-11-29 12:00:00');
+
+        $max = (int) config('impersonation.max_minutes');
+        $oldStart = now()->copy()->subMinutes($max + 11);
+        $boundaryStart = now()->copy()->subMinutes($max + 10);
+        $recentStart = now()->copy()->subMinutes($max + 9);
+        $alreadyEndedAt = now()->copy()->subHour();
+
+        $old = $this->openLog(['started_at' => $oldStart]);
+        $boundary = $this->openLog(['started_at' => $boundaryStart]);
+        $recent = $this->openLog(['started_at' => $recentStart]);
+        $alreadyEnded = $this->openLog([
+            'started_at' => now()->copy()->subMinutes($max + 30),
+            'ended_at' => $alreadyEndedAt,
+            'ended_reason' => ImpersonationEndReason::Stopped,
+        ]);
+
+        $this->artisan('impersonation:close-stale')
+            ->expectsOutput('Closed 1 stale impersonation logs.')
+            ->assertSuccessful();
+
+        $old->refresh();
+        $boundary->refresh();
+        $recent->refresh();
+        $alreadyEnded->refresh();
+
+        $this->assertSame(ImpersonationEndReason::Expired, $old->ended_reason);
+        $this->assertSame(
+            $oldStart->copy()->addMinutes($max)->format('Y-m-d H:i:s'),
+            $old->ended_at->format('Y-m-d H:i:s'),
+        );
+        $this->assertNull($boundary->ended_at);
+        $this->assertNull($boundary->ended_reason);
+        $this->assertNull($recent->ended_at);
+        $this->assertSame(ImpersonationEndReason::Stopped, $alreadyEnded->ended_reason);
+        $this->assertSame($alreadyEndedAt->format('Y-m-d H:i:s'), $alreadyEnded->ended_at->format('Y-m-d H:i:s'));
+    }
+
+    public function test_close_stale_runs_every_ten_minutes(): void
+    {
+        $this->app->make(Kernel::class);
+
+        $event = collect(app(Schedule::class)->events())
+            ->first(fn ($event) => str_contains((string) $event->command, 'impersonation:close-stale'));
+
+        $this->assertNotNull($event);
+        $this->assertSame('*/10 * * * *', $event->expression);
+    }
+
     public function test_an_open_log_can_be_ended_once_and_nothing_else_can_change(): void
     {
         $log = $this->openLog();
@@ -441,9 +494,12 @@ class ImpersonationAuditTest extends TenantTestCase
         return $data;
     }
 
-    private function openLog(): ImpersonationLog
+    /**
+     * @param  array<string, mixed>  $overrides
+     */
+    private function openLog(array $overrides = []): ImpersonationLog
     {
-        return ImpersonationLog::query()->create([
+        return ImpersonationLog::query()->create(array_merge([
             'tenant_id' => 'acme',
             'tenant_name' => 'Acme',
             'context' => 'central',
@@ -458,6 +514,6 @@ class ImpersonationAuditTest extends TenantTestCase
             'started_at' => '2026-11-29 12:00:00',
             'ip_address' => '203.0.113.44',
             'user_agent' => 'AuditBrowser/2.0',
-        ]);
+        ], $overrides));
     }
 }
