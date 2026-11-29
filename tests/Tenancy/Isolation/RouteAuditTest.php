@@ -131,11 +131,10 @@ class RouteAuditTest extends TenantTestCase
             'GET * branding/logo',
             'GET * branding/favicon',
             'POST * impersonation/stop',
-            // Framework. /up is the health check. storage/{path} refuses a
-            // request without a valid signature. tenancy/assets is Stancl's
-            // public asset route and still initializes tenancy.
+            // Framework. /up is the health check. tenancy/assets is Stancl's
+            // public asset route and still initializes tenancy. The local
+            // disk does not serve files, so storage/{path} is not registered.
             'GET * up',
-            'GET * storage/{path}',
             'GET * tenancy/assets/{path?}',
         ];
 

@@ -33,7 +33,9 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // No temporary URLs are generated, so the signed storage/{path}
+            // route stays unregistered.
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],
