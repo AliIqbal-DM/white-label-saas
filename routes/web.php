@@ -7,6 +7,7 @@ use App\Http\Controllers\Central\TenantController;
 use App\Http\Controllers\Central\TenantCreateController;
 use App\Http\Controllers\Central\TenantDomainController;
 use App\Http\Controllers\Central\TenantStatusController;
+use App\Http\Controllers\Central\TenantUserImpersonationController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -68,6 +69,9 @@ foreach (config('tenancy.central_domains') as $domain) {
                 Route::get('tenants/{tenant}/branding/{kind}', [TenantBrandingController::class, 'showAsset'])
                     ->name('tenants.branding.assets.show')
                     ->whereIn('kind', ['logo', 'favicon']);
+
+                Route::post('tenants/{tenant}/users/{user}/impersonate', [TenantUserImpersonationController::class, 'store'])
+                    ->name('tenants.users.impersonate');
 
                 Route::get('tenants/{tenant}', [TenantController::class, 'show'])->name('tenants.show');
             });

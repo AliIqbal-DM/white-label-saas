@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Central;
 
 use App\Actions\Tenants\DeleteTenant;
+use App\Enums\TenantRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Central\DeleteTenantRequest;
 use App\Http\Requests\Central\IndexTenantsRequest;
@@ -66,6 +67,7 @@ class TenantController extends Controller
         $tenant->load('domains');
 
         $admin = $request->user('central');
+        $search = $request->string('search')->trim()->toString();
 
         return Inertia::render('Central/Tenants/Show', [
             'tenant' => $this->details($tenant),
@@ -75,6 +77,8 @@ class TenantController extends Controller
             'brandingUrl' => $admin->can('update', $tenant)
                 ? route('central.tenants.branding.edit', $tenant)
                 : null,
+            'users' => $this->users($tenant, $search),
+            'userSearch' => $search,
         ]);
     }
 
@@ -185,6 +189,40 @@ class TenantController extends Controller
             // per row instead of every tenant on the platform.
             'users_count' => $tenant->run(fn () => User::query()->count()),
         ];
+    }
+
+    /**
+     * Users for the impersonation picker. Explicit columns only: the
+     * password hash must not leave this tenant's database. At most 25,
+     * admins first, then by name. `search` matches name or email.
+     *
+     * @return list<array{id: int, name: string, email: string, role: string}>
+     */
+    private function users(Tenant $tenant, string $search): array
+    {
+        return $tenant->run(function () use ($search) {
+            return User::query()
+                ->select(['id', 'name', 'email', 'role'])
+                ->when($search !== '', function ($query) use ($search) {
+                    $like = '%'.$this->escapeLike(mb_strtolower($search)).'%';
+
+                    $query->where(function ($query) use ($like) {
+                        $query->whereRaw('lower(name) like ?', [$like])
+                            ->orWhereRaw('lower(email) like ?', [$like]);
+                    });
+                })
+                ->orderBy('role')
+                ->orderBy('name')
+                ->limit(25)
+                ->get()
+                ->map(fn (User $user) => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'role' => $user->role instanceof TenantRole ? $user->role->value : (string) $user->role,
+                ])
+                ->all();
+        });
     }
 
     private function escapeLike(string $value): string
