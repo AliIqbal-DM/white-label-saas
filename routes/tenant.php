@@ -41,6 +41,9 @@ Route::middleware([
         Route::post('login', [AuthenticatedSessionController::class, 'store']);
     });
 
+    // auth:tenant calls Auth::shouldUse('tenant') for the rest of this
+    // request. Gate reads that default guard, so a policy sees the tenant
+    // user here and a central admin on central routes.
     Route::middleware('auth:tenant')->group(function () {
         Route::get('dashboard', DashboardController::class)->name('dashboard');
         Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
