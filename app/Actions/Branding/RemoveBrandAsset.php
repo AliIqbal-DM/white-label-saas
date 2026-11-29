@@ -4,11 +4,12 @@ namespace App\Actions\Branding;
 
 use App\Models\Tenant;
 use App\Support\Branding\BrandFiles;
+use App\Support\Branding\BrandingCache;
 use Illuminate\Validation\ValidationException;
 
 class RemoveBrandAsset
 {
-    public function __construct(private BrandFiles $files) {}
+    public function __construct(private BrandFiles $files, private BrandingCache $cache) {}
 
     public function __invoke(Tenant $tenant, string $kind): void
     {
@@ -31,5 +32,6 @@ class RemoveBrandAsset
         // delete() itself refuses anything outside {tenant_id}/.
         $branding->update([$column => null]);
         $this->files->delete($tenant, $path);
+        $this->cache->forget($tenant);
     }
 }

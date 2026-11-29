@@ -6,12 +6,13 @@ use App\Http\Requests\Central\UploadBrandAssetRequest;
 use App\Models\Tenant;
 use App\Models\TenantBranding;
 use App\Support\Branding\BrandFiles;
+use App\Support\Branding\BrandingCache;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Validator;
 
 class UploadBrandAsset
 {
-    public function __construct(private BrandFiles $files) {}
+    public function __construct(private BrandFiles $files, private BrandingCache $cache) {}
 
     public function __invoke(Tenant $tenant, string $kind, UploadedFile $file): string
     {
@@ -27,6 +28,7 @@ class UploadBrandAsset
 
         $branding->update([$column => $path]);
         $this->files->delete($tenant, $previous);
+        $this->cache->forget($tenant);
 
         return $path;
     }

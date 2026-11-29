@@ -4,12 +4,13 @@ namespace App\Actions\Branding;
 
 use App\Models\Tenant;
 use App\Models\TenantLink;
+use App\Support\Branding\BrandingCache;
 use App\Support\Branding\LinkOrder;
 use Illuminate\Validation\ValidationException;
 
 class MoveLink
 {
-    public function __construct(private LinkOrder $order) {}
+    public function __construct(private LinkOrder $order, private BrandingCache $cache) {}
 
     public function __invoke(Tenant $tenant, TenantLink $link, string $direction): void
     {
@@ -26,5 +27,6 @@ class MoveLink
         }
 
         $this->order->move($tenant, $link, $direction);
+        $this->cache->forget($tenant);
     }
 }

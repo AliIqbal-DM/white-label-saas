@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\LinkType;
 use App\Enums\TenantStatus;
+use App\Support\Branding\BrandingCache;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -50,6 +51,17 @@ class Tenant extends BaseTenant implements TenantWithDatabase
             'status' => TenantStatus::class,
             'suspended_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // The cached app name falls back to this column when no branding
+        // row sets one. A rename has to drop that entry or the old name sticks.
+        static::updated(function (Tenant $tenant) {
+            if ($tenant->wasChanged('name')) {
+                app(BrandingCache::class)->forget($tenant);
+            }
+        });
     }
 
     public function isActive(): bool

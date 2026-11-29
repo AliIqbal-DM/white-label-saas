@@ -6,11 +6,14 @@ use App\Enums\LinkType;
 use App\Http\Requests\Central\SaveLinkRequest;
 use App\Models\Tenant;
 use App\Models\TenantLink;
+use App\Support\Branding\BrandingCache;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 class SaveLink
 {
+    public function __construct(private BrandingCache $cache) {}
+
     public function __invoke(Tenant $tenant, array $input, ?TenantLink $link = null): TenantLink
     {
         if ($link !== null && $link->tenant_id !== $tenant->getTenantKey()) {
@@ -39,17 +42,21 @@ class SaveLink
 
         if ($link !== null) {
             $link->update($attributes);
+            $this->cache->forget($tenant);
 
             return $link;
         }
 
         $next = (int) $tenant->links()->where('type', $validated['type']->value)->max('sort_order') + 1;
 
-        return $tenant->links()->create([
+        $created = $tenant->links()->create([
             ...$attributes,
             'type' => $validated['type'],
             'sort_order' => $next,
         ]);
+        $this->cache->forget($tenant);
+
+        return $created;
     }
 
     /**

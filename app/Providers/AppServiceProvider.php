@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Support\Branding\BrandingCache;
 use Illuminate\Foundation\Vite;
 use Illuminate\Support\ServiceProvider;
 
@@ -12,7 +13,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Resolved once. See BrandingCache: the repository must not follow
+        // the tagged cache manager that tenancy swaps in and out.
+        $this->app->singleton(BrandingCache::class, function ($app) {
+            return new BrandingCache($app->make('cache')->store());
+        });
     }
 
     /**
