@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Http\Controllers\Tenant\AccountController;
 use App\Http\Controllers\Tenant\AuthenticatedSessionController;
 use App\Http\Controllers\Tenant\BrandingAssetController;
+use App\Http\Controllers\Tenant\ContactController;
+use App\Http\Controllers\Tenant\ContactNoteController;
 use App\Http\Controllers\Tenant\DashboardController;
 use App\Http\Controllers\Tenant\UserController;
 use App\Http\Middleware\EnsureTenantIsActive;
@@ -51,6 +53,22 @@ Route::middleware([
     Route::middleware('auth:tenant')->group(function () {
         Route::get('dashboard', DashboardController::class)->name('dashboard');
         Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+
+        // {contact} is bound from this tenant's database without visibleTo.
+        // A private contact owned by someone else still reaches the policy
+        // and returns 403. An id that is not in this tenant is 404.
+        // Returning 404 for a private contact is a possible later hardening.
+        Route::get('contacts', [ContactController::class, 'index'])->name('contacts.index');
+        Route::get('contacts/create', [ContactController::class, 'create'])->name('contacts.create');
+        Route::post('contacts', [ContactController::class, 'store'])->name('contacts.store');
+        Route::get('contacts/import', [ContactController::class, 'import'])->name('contacts.import');
+        Route::get('contacts/{contact}', [ContactController::class, 'show'])->name('contacts.show');
+        Route::get('contacts/{contact}/edit', [ContactController::class, 'edit'])->name('contacts.edit');
+        Route::put('contacts/{contact}', [ContactController::class, 'update'])->name('contacts.update');
+        Route::delete('contacts/{contact}', [ContactController::class, 'destroy'])->name('contacts.destroy');
+        Route::post('contacts/{contact}/notes', [ContactNoteController::class, 'store'])->name('contacts.notes.store');
+        Route::put('contacts/{contact}/notes/{note}', [ContactNoteController::class, 'update'])->name('contacts.notes.update');
+        Route::delete('contacts/{contact}/notes/{note}', [ContactNoteController::class, 'destroy'])->name('contacts.notes.destroy');
 
         // {user} is bound from this tenant's database. Tenancy is already
         // initialized, so the same numeric id in another tenant is a different row,

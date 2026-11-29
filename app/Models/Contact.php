@@ -14,8 +14,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * A contact lives in the tenant database. owner_id is not fillable:
  * the acting user is the owner, and a request cannot hand the row to someone else.
  *
- * Lists, searches and lookups go through visibleTo(). It is not a global
- * scope: reassigning contacts when a user is deleted has to see every row.
+ * Lists, search, the tag filter and the dashboard count start from visibleTo().
+ * Route model binding does not, so a private contact still reaches the policy.
+ * Returning 404 for that row is a possible later hardening.
+ * There is no global scope: deleting a user has to see every contact.
  */
 class Contact extends Model
 {
@@ -44,7 +46,7 @@ class Contact extends Model
 
     public function tags(): BelongsToMany
     {
-        return $this->belongsToMany(Tag::class, 'contact_tag');
+        return $this->belongsToMany(Tag::class, 'contact_tag')->orderBy('tags.name');
     }
 
     public function notes(): HasMany
