@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Support\Branding\BrandingCache;
 use Illuminate\Foundation\Vite;
 use Illuminate\Support\ServiceProvider;
+use Stancl\Tenancy\Features\UserImpersonation;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -34,5 +35,9 @@ class AppServiceProvider extends ServiceProvider
 
         // The Sanctum package config still names the removed web guard.
         config()->set('sanctum.guard', []);
+
+        // The package default is already 60. Set it here so a later release
+        // cannot lengthen the window without this line changing.
+        UserImpersonation::$ttl = 60;
     }
 }
