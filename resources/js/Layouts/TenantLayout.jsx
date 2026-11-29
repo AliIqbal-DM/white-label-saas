@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import {
     BarChart,
     BookOpen,
+    Contact as ContactIcon,
     CreditCard,
     FileText,
     HelpCircle,
@@ -17,6 +18,7 @@ import {
 const icons = {
     home: Home,
     users: Users,
+    contact: ContactIcon,
     'book-open': BookOpen,
     'life-buoy': LifeBuoy,
     link: LinkIcon,
@@ -147,7 +149,10 @@ export function TenantGuestLayout({ children }) {
 }
 
 function builtInLinks(abilities) {
-    const items = [{ label: 'Dashboard', url: route('tenant.dashboard'), icon: 'home' }];
+    const items = [
+        { label: 'Dashboard', url: route('tenant.dashboard'), icon: 'home' },
+        { label: 'Contacts', url: route('tenant.contacts.index'), icon: 'contact' },
+    ];
 
     if (abilities?.users) {
         items.push({ label: 'Users', url: route('tenant.users.index'), icon: 'users' });

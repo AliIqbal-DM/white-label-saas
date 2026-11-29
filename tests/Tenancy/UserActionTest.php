@@ -93,7 +93,7 @@ class UserActionTest extends TenantTestCase
             $member = app(CreateUser::class)('Ada', 'ada@acme.test', TenantRole::User, 'password');
 
             try {
-                app(DeleteUser::class)($admin);
+                app(DeleteUser::class)($admin, $admin);
                 $this->fail('The only admin was deleted.');
             } catch (LastAdminException) {
                 $this->assertTrue($admin->refresh()->isAdmin());
@@ -108,7 +108,7 @@ class UserActionTest extends TenantTestCase
                 $this->assertTrue($admin->isAdmin());
             }
 
-            app(DeleteUser::class)($member);
+            app(DeleteUser::class)($member, $admin);
 
             $this->assertNull(User::query()->find($member->id));
             $this->assertTrue($admin->refresh()->isAdmin());
@@ -130,7 +130,7 @@ class UserActionTest extends TenantTestCase
 
             $third = app(CreateUser::class)('Cam', 'cam@acme.test', TenantRole::Admin, 'password');
 
-            app(DeleteUser::class)($second);
+            app(DeleteUser::class)($second, $third);
 
             $this->assertNull(User::query()->find($second->id));
             $this->assertTrue($third->refresh()->isAdmin());
