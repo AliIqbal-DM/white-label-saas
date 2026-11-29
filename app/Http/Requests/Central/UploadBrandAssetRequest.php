@@ -25,6 +25,15 @@ class UploadBrandAssetRequest extends FormRequest
         return self::rulesFor((string) $this->input('kind'));
     }
 
+    protected function prepareForValidation(): void
+    {
+        $kind = $this->route('kind');
+
+        if (is_string($kind) && $kind !== '') {
+            $this->merge(['kind' => $kind]);
+        }
+    }
+
     /**
      * Shared with the upload action, so a controller and a direct call
      * reject the same file.

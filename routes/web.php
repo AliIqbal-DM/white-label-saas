@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Central\AuthenticatedSessionController;
 use App\Http\Controllers\Central\DashboardController;
+use App\Http\Controllers\Central\TenantBrandingController;
 use App\Http\Controllers\Central\TenantController;
 use App\Http\Controllers\Central\TenantCreateController;
 use App\Http\Controllers\Central\TenantDomainController;
@@ -46,6 +47,28 @@ foreach (config('tenancy.central_domains') as $domain) {
                 Route::post('tenants/{tenant}/domains/{domain}/primary', [TenantDomainController::class, 'setPrimary'])
                     ->name('tenants.domains.primary')
                     ->scopeBindings();
+                Route::get('tenants/{tenant}/branding', [TenantBrandingController::class, 'edit'])->name('tenants.branding.edit');
+                Route::put('tenants/{tenant}/branding', [TenantBrandingController::class, 'update'])->name('tenants.branding.update');
+                Route::post('tenants/{tenant}/branding/links', [TenantBrandingController::class, 'storeLink'])->name('tenants.branding.links.store');
+                Route::put('tenants/{tenant}/branding/links/{link}', [TenantBrandingController::class, 'updateLink'])
+                    ->name('tenants.branding.links.update')
+                    ->scopeBindings();
+                Route::delete('tenants/{tenant}/branding/links/{link}', [TenantBrandingController::class, 'destroyLink'])
+                    ->name('tenants.branding.links.destroy')
+                    ->scopeBindings();
+                Route::post('tenants/{tenant}/branding/links/{link}/move', [TenantBrandingController::class, 'moveLink'])
+                    ->name('tenants.branding.links.move')
+                    ->scopeBindings();
+                Route::post('tenants/{tenant}/branding/{kind}', [TenantBrandingController::class, 'storeAsset'])
+                    ->name('tenants.branding.assets.store')
+                    ->whereIn('kind', ['logo', 'favicon']);
+                Route::delete('tenants/{tenant}/branding/{kind}', [TenantBrandingController::class, 'destroyAsset'])
+                    ->name('tenants.branding.assets.destroy')
+                    ->whereIn('kind', ['logo', 'favicon']);
+                Route::get('tenants/{tenant}/branding/{kind}', [TenantBrandingController::class, 'showAsset'])
+                    ->name('tenants.branding.assets.show')
+                    ->whereIn('kind', ['logo', 'favicon']);
+
                 Route::get('tenants/{tenant}', [TenantController::class, 'show'])->name('tenants.show');
             });
         });
