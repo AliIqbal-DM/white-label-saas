@@ -444,6 +444,15 @@ class CentralImpersonationTest extends TenantTestCase
 
         $stop->assertRedirect(central_url('/tenants/acme'));
         $this->assertStringNotContainsString('acme.platform.test', (string) $stop->headers->get('Location'));
+
+        $again = $this->redeem($admin, $tenant, $userId);
+        $inertia = $this->replaySession($again)->post(
+            'http://acme.platform.test/impersonation/stop',
+            [],
+            ['X-Inertia' => 'true'],
+        );
+        $inertia->assertStatus(409);
+        $this->assertSame(central_url('/tenants/acme'), $inertia->headers->get('X-Inertia-Location'));
         $stop->assertSessionMissing('impersonation');
 
         Event::assertDispatched(ImpersonationEnded::class, function (ImpersonationEnded $event) use ($admin, $userId) {
@@ -675,6 +684,229 @@ class CentralImpersonationTest extends TenantTestCase
 
         $this->assertNotNull($event);
         $this->assertSame('*/10 * * * *', $event->expression);
+    }
+
+    public function test_logging_out_while_impersonating_ends_it_once(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test', [
+            'email' => 'ada@acme.test',
+        ]);
+        $admin = $this->admin(CentralRole::Support, 'Sam Support');
+        $userId = $this->userId($tenant, 'ada@acme.test');
+        $redeem = $this->redeem($admin, $tenant, $userId);
+
+        Event::fake([ImpersonationEnded::class]);
+
+        $logout = $this->replaySession($redeem)
+            ->post('http://acme.platform.test/logout');
+
+        $logout->assertRedirect(central_url('/tenants/acme'));
+        $logout->assertSessionMissing('impersonation');
+        Event::assertDispatchedTimes(ImpersonationEnded::class, 1);
+
+        $this->replaySession($logout)
+            ->get('http://acme.platform.test/dashboard')
+            ->assertRedirect(route('tenant.login'));
+
+        $this->assertGuest('tenant');
+    }
+
+    public function test_a_normal_logout_fires_nothing(): void
+    {
+        $this->createTenant('acme', 'acme.platform.test', [
+            'email' => 'ada@acme.test',
+        ]);
+
+        $this->post('http://acme.platform.test/login', [
+            'email' => 'ada@acme.test',
+            'password' => 'password',
+        ])->assertRedirect(route('tenant.dashboard'));
+
+        Event::fake([ImpersonationEnded::class]);
+
+        $this->post('http://acme.platform.test/logout')
+            ->assertRedirect(route('tenant.login'));
+
+        Event::assertNotDispatched(ImpersonationEnded::class);
+        $this->assertGuest('tenant');
+    }
+
+    public function test_the_banner_prop_is_present_only_while_impersonating(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test', [
+            'name' => 'Ada Lovelace',
+            'email' => 'ada@acme.test',
+        ]);
+
+        $this->post('http://acme.platform.test/login', [
+            'email' => 'ada@acme.test',
+            'password' => 'password',
+        ]);
+
+        $this->get('http://acme.platform.test/dashboard')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('impersonation', null));
+
+        $this->discardSession();
+
+        $redeem = $this->redeem(
+            $this->admin(CentralRole::Support, 'Sam Support'),
+            $tenant,
+            $this->userId($tenant, 'ada@acme.test'),
+        );
+
+        $this->replaySession($redeem)
+            ->get('http://acme.platform.test/dashboard')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('impersonation.name', 'Ada Lovelace')
+                ->where('impersonation.role', 'admin')
+                ->where('impersonation.impersonator', 'Sam Support'));
+    }
+
+    public function test_account_and_user_pages_carry_impersonation_for_the_notices(): void
+    {
+        [$tenant, $ids] = $this->adminAndUser();
+        $redeem = $this->redeem(
+            $this->admin(CentralRole::SuperAdmin, 'Sam Support'),
+            $tenant,
+            $ids['admin'],
+        );
+
+        $this->replaySession($redeem)
+            ->get('http://acme.platform.test/account')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Tenant/Account/Edit')
+                ->where('impersonation.name', 'Ada')
+                ->where('impersonation.impersonator', 'Sam Support'));
+
+        $this->replaySession($redeem)
+            ->get('http://acme.platform.test/users/'.$ids['bea'].'/edit')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Tenant/Users/Edit')
+                ->where('impersonation.name', 'Ada')
+                ->where('impersonation.role', 'admin'));
+    }
+
+    public function test_support_can_impersonate_an_active_tenant_from_its_page(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test', [
+            'name' => 'Ada',
+            'email' => 'ada@acme.test',
+        ]);
+
+        $this->actingAs($this->admin(CentralRole::Support), 'central')
+            ->get(route('central.tenants.show', $tenant))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Central/Tenants/Show')
+                ->where('abilities.impersonate', true)
+                ->where('tenant.status', 'active')
+                ->has('users', 1)
+                ->where('users.0.name', 'Ada')
+                ->where('users.0.email', 'ada@acme.test')
+                ->where('users.0.role', 'admin')
+                ->where('userSearch', ''));
+
+        $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
+            ->get(route('central.tenants.show', $tenant))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('abilities.impersonate', true));
+    }
+
+    public function test_a_suspended_tenant_page_lists_users_but_not_as_active(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test', [
+            'name' => 'Ada',
+            'email' => 'ada@acme.test',
+        ]);
+        $tenant->update(['status' => TenantStatus::Suspended]);
+
+        $this->actingAs($this->admin(CentralRole::Support), 'central')
+            ->get(route('central.tenants.show', $tenant))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('abilities.impersonate', true)
+                ->where('tenant.status', 'suspended')
+                ->has('users', 1)
+                ->where('users.0.email', 'ada@acme.test'));
+    }
+
+    public function test_a_central_admin_enters_the_tenant_and_stops_back_on_its_page(): void
+    {
+        $admin = CentralAdmin::factory()->create([
+            'name' => 'Sam Support',
+            'email' => 'sam@platform.test',
+            'password' => 'password',
+            'role' => CentralRole::Support,
+        ]);
+        $tenant = $this->createTenant('acme', 'acme.platform.test', [
+            'name' => 'Ada Lovelace',
+            'email' => 'ada@acme.test',
+        ]);
+
+        $login = $this->post('http://platform.test/login', [
+            'email' => 'sam@platform.test',
+            'password' => 'password',
+        ]);
+        $login->assertRedirect(route('central.dashboard'));
+
+        $this->discardSession();
+
+        $started = $this->replaySession($login)->post(
+            route('central.tenants.users.impersonate', [
+                'tenant' => $tenant,
+                'user' => $this->userId($tenant, 'ada@acme.test'),
+            ]),
+            [],
+            ['X-Inertia' => 'true'],
+        );
+
+        $started->assertStatus(409);
+        $url = (string) $started->headers->get('X-Inertia-Location');
+        $this->assertStringStartsWith('http://acme.platform.test/impersonate/', $url);
+
+        $this->discardSession();
+
+        $redeem = $this->get($url);
+        $redeem->assertRedirect('http://acme.platform.test/dashboard');
+
+        $this->replaySession($redeem)
+            ->get('http://acme.platform.test/dashboard')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Tenant/Dashboard')
+                ->where('auth.user.email', 'ada@acme.test')
+                ->where('impersonation.name', 'Ada Lovelace')
+                ->where('impersonation.role', 'admin')
+                ->where('impersonation.impersonator', 'Sam Support'));
+
+        $stop = $this->replaySession($redeem)
+            ->post('http://acme.platform.test/impersonation/stop');
+
+        $stop->assertRedirect(central_url('/tenants/acme'));
+
+        if (tenancy()->initialized) {
+            tenancy()->end();
+        }
+
+        $this->discardSession();
+
+        $this->replaySession($login)
+            ->get(central_url('/tenants/acme'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Central/Tenants/Show')
+                ->where('tenant.id', 'acme')
+                ->where('tenant.name', 'acme'));
+
+        $this->discardSession();
+
+        $this->replaySession($stop)
+            ->get('http://acme.platform.test/dashboard')
+            ->assertRedirect(route('tenant.login'));
     }
 
     private function admin(CentralRole $role, string $name = 'Central Admin'): CentralAdmin
