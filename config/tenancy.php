@@ -58,10 +58,12 @@ return [
         'template_tenant_connection' => null,
 
         /**
-         * Tenant database names are created like this:
-         * prefix + tenant_id + suffix.
+         * Tenant database names are {prefix}{tenant_id}{suffix}.
+         * TENANT_DB_PREFIX defaults to wl_. Dropping a tenant refuses a
+         * database whose name does not start with this prefix, and refuses
+         * a prefix that does not itself start with wl_.
          */
-        'prefix' => env('TENANCY_DATABASE_PREFIX', 'wl_'),
+        'prefix' => env('TENANT_DB_PREFIX', 'wl_'),
         'suffix' => '',
 
         /**
