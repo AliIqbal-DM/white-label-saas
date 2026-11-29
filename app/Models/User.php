@@ -16,11 +16,14 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory;
 
+    /**
+     * Role is not fillable. CreateTenant and the user actions assign it
+     * directly, so a request cannot promote someone by sending role.
+     */
     protected $fillable = [
         'name',
         'email',
         'password',
-        'role',
     ];
 
     protected $hidden = [
@@ -34,5 +37,20 @@ class User extends Authenticatable
             'password' => 'hashed',
             'role' => TenantRole::class,
         ];
+    }
+
+    public static function normalizeEmail(string $email): string
+    {
+        return strtolower(trim($email));
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->role === TenantRole::Admin;
+    }
+
+    public function isUser(): bool
+    {
+        return $this->role === TenantRole::User;
     }
 }

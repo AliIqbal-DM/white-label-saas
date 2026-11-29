@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
 use App\Support\Branding\TenantBrandingResolver;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -41,6 +42,9 @@ class HandleInertiaRequests extends Middleware
             'context' => fn () => tenancy()->initialized ? 'tenant' : 'central',
             'auth' => fn () => [
                 'user' => $this->sharedUser($request),
+                // The sidebar reads this. UserPolicy is what actually allows
+                // or refuses the request, including when the flag is wrong.
+                'abilities' => $this->sharedAbilities($request),
             ],
             'flash' => fn () => $this->sharedFlash($request),
             'branding' => fn () => $this->sharedBranding(),
@@ -68,6 +72,26 @@ class HandleInertiaRequests extends Middleware
             'name' => $user->name,
             'email' => $user->email,
             'role' => $user->role instanceof \BackedEnum ? $user->role->value : $user->role,
+        ];
+    }
+
+    /**
+     * A central session on a tenant host has no tenant user, so this stays
+     * false and the Users link is not built. The suspended page is rendered
+     * before the session starts, and this closure must not touch it.
+     *
+     * @return array{users: bool}
+     */
+    private function sharedAbilities(Request $request): array
+    {
+        if (! tenancy()->initialized || ! $request->hasSession()) {
+            return ['users' => false];
+        }
+
+        $user = $request->user('tenant');
+
+        return [
+            'users' => $user instanceof User && $user->can('viewAny', User::class),
         ];
     }
 

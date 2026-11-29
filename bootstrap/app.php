@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureTenantIsActive;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\UseTenantGuard;
 use Illuminate\Auth\Middleware\Authorize;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Contracts\Session\Middleware\AuthenticatesSessions;
@@ -60,6 +61,9 @@ return Application::configure(basePath: dirname(__DIR__))
             // Shared props are closures and run when that page is built.
             HandleInertiaRequests::class,
             EnsureTenantIsActive::class,
+            // Before the session starts, so the row is saved with the
+            // tenant user's id. See UseTenantGuard.
+            UseTenantGuard::class,
             StartSession::class,
             ShareErrorsFromSession::class,
             AuthenticatesRequests::class,

@@ -28,4 +28,18 @@ class UserFactory extends Factory
             'remember_token' => Str::random(10),
         ];
     }
+
+    public function admin(): static
+    {
+        return $this->state(fn () => [
+            'role' => TenantRole::Admin,
+        ]);
+    }
+
+    public function user(): static
+    {
+        return $this->state(fn () => [
+            'role' => TenantRole::User,
+        ]);
+    }
 }
