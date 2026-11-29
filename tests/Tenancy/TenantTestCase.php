@@ -3,6 +3,7 @@
 namespace Tests\Tenancy;
 
 use App\Enums\TenantRole;
+use App\Enums\TenantStatus;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -64,7 +65,11 @@ abstract class TenantTestCase extends TestCase
             throw new RuntimeException('Tenant ids must be 1 to 50 characters.');
         }
 
-        $tenant = Tenant::create(['id' => $id]);
+        $tenant = Tenant::create([
+            'id' => $id,
+            'name' => $id,
+            'status' => TenantStatus::Active,
+        ]);
         $this->tenantIds[] = $id;
 
         $name = $tenant->database()->getName();
@@ -73,7 +78,10 @@ abstract class TenantTestCase extends TestCase
             throw new RuntimeException("Refusing to keep tenant database [{$name}].");
         }
 
-        $tenant->domains()->create(['domain' => $domain]);
+        $tenant->domains()->create([
+            'domain' => $domain,
+            'is_primary' => true,
+        ]);
 
         $tenant->run(function () use ($admin) {
             User::factory()->create([

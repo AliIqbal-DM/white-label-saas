@@ -46,6 +46,10 @@ class HandleInertiaRequests extends Middleware
                     'role' => $user->role instanceof \BackedEnum ? $user->role->value : $user->role,
                 ] : null,
             ],
+            'flash' => [
+                'success' => $request->session()->get('success'),
+                'error' => $request->session()->get('error'),
+            ],
         ];
     }
 }

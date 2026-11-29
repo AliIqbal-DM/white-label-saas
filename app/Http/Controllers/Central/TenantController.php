@@ -1,0 +1,187 @@
+<?php
+
+namespace App\Http\Controllers\Central;
+
+use App\Actions\Tenants\DeleteTenant;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Central\DeleteTenantRequest;
+use App\Http\Requests\Central\IndexTenantsRequest;
+use App\Http\Requests\Central\UpdateTenantRequest;
+use App\Models\CentralAdmin;
+use App\Models\Domain;
+use App\Models\Tenant;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class TenantController extends Controller
+{
+    public function index(IndexTenantsRequest $request): Response
+    {
+        $this->authorize('viewAny', Tenant::class);
+
+        $search = $request->string('search')->trim()->toString();
+        $status = $request->string('status')->toString() ?: 'all';
+
+        $tenants = Tenant::query()
+            ->with('domains')
+            ->when($search !== '', function ($query) use ($search) {
+                $like = '%'.$this->escapeLike($search).'%';
+
+                $query->where(function ($query) use ($like) {
+                    $query->where('name', 'like', $like)
+                        ->orWhere('id', 'like', $like)
+                        ->orWhereHas('domains', function ($query) use ($like) {
+                            $query->where('domain', 'like', $like);
+                        });
+                });
+            })
+            ->when($status !== 'all', function ($query) use ($status) {
+                $query->where('status', $status);
+            })
+            ->orderBy('name')
+            ->paginate(10)
+            ->withQueryString()
+            ->through(fn (Tenant $tenant) => $this->summarize($tenant));
+
+        return Inertia::render('Central/Tenants/Index', [
+            'tenants' => $tenants,
+            'filters' => [
+                'search' => $search,
+                'status' => $status,
+            ],
+            // One object covers every row: the policy checks the admin's role,
+            // not which tenant is on the line.
+            'abilities' => $this->abilities($request->user('central'), new Tenant),
+        ]);
+    }
+
+    public function show(Request $request, Tenant $tenant): Response
+    {
+        $this->authorize('view', $tenant);
+
+        $tenant->load('domains');
+
+        return Inertia::render('Central/Tenants/Show', [
+            'tenant' => $this->details($tenant),
+            'abilities' => $this->abilities($request->user('central'), $tenant),
+        ]);
+    }
+
+    public function edit(Request $request, Tenant $tenant): Response
+    {
+        $this->authorize('update', $tenant);
+
+        return Inertia::render('Central/Tenants/Edit', [
+            'tenant' => [
+                'id' => $tenant->id,
+                'name' => $tenant->name,
+            ],
+            'abilities' => $this->abilities($request->user('central'), $tenant),
+        ]);
+    }
+
+    public function update(UpdateTenantRequest $request, Tenant $tenant): RedirectResponse
+    {
+        $this->authorize('update', $tenant);
+
+        // The id is the tenant key and the database name is derived from it.
+        // A rename must not touch either one.
+        $tenant->update([
+            'name' => $request->validated('name'),
+        ]);
+
+        return redirect()
+            ->route('central.tenants.show', $tenant)
+            ->with('success', 'Tenant updated.');
+    }
+
+    public function destroy(DeleteTenantRequest $request, Tenant $tenant, DeleteTenant $deleteTenant): RedirectResponse
+    {
+        $this->authorize('delete', $tenant);
+
+        try {
+            $deleteTenant($tenant, $request->validated('name'));
+        } catch (ValidationException $exception) {
+            $message = $exception->errors()['name'][0];
+
+            return back()
+                ->withErrors($exception->errors())
+                ->with('error', $message);
+        }
+
+        return redirect()
+            ->route('central.tenants.index')
+            ->with('success', 'Tenant deleted.');
+    }
+
+    /**
+     * @return array{create: bool, update: bool, suspend: bool, reactivate: bool, delete: bool, manageDomains: bool}
+     */
+    private function abilities(CentralAdmin $admin, Tenant $tenant): array
+    {
+        return [
+            'create' => $admin->can('create', Tenant::class),
+            'update' => $admin->can('update', $tenant),
+            'suspend' => $admin->can('suspend', $tenant),
+            'reactivate' => $admin->can('reactivate', $tenant),
+            'delete' => $admin->can('delete', $tenant),
+            'manageDomains' => $admin->can('manageDomains', $tenant),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    /**
+     * @return array<string, mixed>
+     */
+    private function details(Tenant $tenant): array
+    {
+        return [
+            'id' => $tenant->id,
+            'name' => $tenant->name,
+            'status' => $tenant->status->value,
+            'created_at' => $tenant->created_at->format('M j, Y'),
+            'domains' => $this->domains($tenant),
+        ];
+    }
+
+    /**
+     * @return list<array{id: int, domain: string, is_primary: bool}>
+     */
+    private function domains(Tenant $tenant): array
+    {
+        return $tenant->domains
+            ->sortByDesc(fn (Domain $domain) => $domain->is_primary)
+            ->values()
+            ->map(fn (Domain $domain) => [
+                'id' => $domain->id,
+                'domain' => $domain->domain,
+                'is_primary' => $domain->is_primary,
+            ])
+            ->all();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function summarize(Tenant $tenant): array
+    {
+        return [
+            ...$this->details($tenant),
+            // Counting users opens that tenant's database. Only the tenants
+            // on this page are counted, so the cost stays at one connection
+            // per row instead of every tenant on the platform.
+            'users_count' => $tenant->run(fn () => User::query()->count()),
+        ];
+    }
+
+    private function escapeLike(string $value): string
+    {
+        return addcslashes($value, '\\%_');
+    }
+}

@@ -13,6 +13,7 @@ use Stancl\Tenancy\Events;
 use Stancl\Tenancy\Jobs;
 use Stancl\Tenancy\Listeners;
 use Stancl\Tenancy\Middleware;
+use Stancl\Tenancy\Resolvers\DomainTenantResolver;
 
 class TenancyServiceProvider extends ServiceProvider
 {
@@ -105,6 +106,10 @@ class TenancyServiceProvider extends ServiceProvider
         Middleware\InitializeTenancyByDomain::$onFail = function () {
             abort(404);
         };
+
+        // Caching the resolved tenant would keep a suspended account active
+        // until the TTL expired. Status is read from the database each request.
+        DomainTenantResolver::$shouldCache = false;
 
         $this->bootEvents();
         $this->mapRoutes();

@@ -2,6 +2,10 @@
 
 use App\Http\Controllers\Central\AuthenticatedSessionController;
 use App\Http\Controllers\Central\DashboardController;
+use App\Http\Controllers\Central\TenantController;
+use App\Http\Controllers\Central\TenantCreateController;
+use App\Http\Controllers\Central\TenantDomainController;
+use App\Http\Controllers\Central\TenantStatusController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -24,6 +28,25 @@ foreach (config('tenancy.central_domains') as $domain) {
             Route::middleware('auth:central')->group(function () {
                 Route::get('dashboard', DashboardController::class)->name('dashboard');
                 Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+
+                Route::get('tenants', [TenantController::class, 'index'])->name('tenants.index');
+                Route::get('tenants/create', [TenantCreateController::class, 'create'])->name('tenants.create');
+                Route::post('tenants/create/validate', [TenantCreateController::class, 'validateStep'])->name('tenants.create.validate');
+                Route::post('tenants', [TenantCreateController::class, 'store'])->name('tenants.store');
+                Route::get('tenants/{tenant}/edit', [TenantController::class, 'edit'])->name('tenants.edit');
+                Route::post('tenants/{tenant}/suspend', [TenantStatusController::class, 'suspend'])->name('tenants.suspend');
+                Route::post('tenants/{tenant}/reactivate', [TenantStatusController::class, 'reactivate'])->name('tenants.reactivate');
+                Route::put('tenants/{tenant}', [TenantController::class, 'update'])->name('tenants.update');
+                Route::delete('tenants/{tenant}', [TenantController::class, 'destroy'])->name('tenants.destroy');
+
+                Route::post('tenants/{tenant}/domains', [TenantDomainController::class, 'store'])->name('tenants.domains.store');
+                Route::delete('tenants/{tenant}/domains/{domain}', [TenantDomainController::class, 'destroy'])
+                    ->name('tenants.domains.destroy')
+                    ->scopeBindings();
+                Route::post('tenants/{tenant}/domains/{domain}/primary', [TenantDomainController::class, 'setPrimary'])
+                    ->name('tenants.domains.primary')
+                    ->scopeBindings();
+                Route::get('tenants/{tenant}', [TenantController::class, 'show'])->name('tenants.show');
             });
         });
 }

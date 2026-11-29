@@ -1,11 +1,11 @@
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import CentralLayout from '@/Layouts/CentralLayout';
 import { Head, usePage } from '@inertiajs/react';
 
 export default function Dashboard() {
     const { auth } = usePage().props;
 
     return (
-        <AuthenticatedLayout
+        <CentralLayout
             header={
                 <h2 className="text-xl font-semibold leading-tight text-gray-800">
                     Central
@@ -24,6 +24,6 @@ export default function Dashboard() {
                     </div>
                 </div>
             </div>
-        </AuthenticatedLayout>
+        </CentralLayout>
     );
 }
