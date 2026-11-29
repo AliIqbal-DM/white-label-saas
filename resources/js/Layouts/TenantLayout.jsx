@@ -146,9 +146,37 @@ export function TenantGuestLayout({ children }) {
     );
 }
 
+function builtInLinks(abilities) {
+    const items = [{ label: 'Dashboard', url: route('tenant.dashboard'), icon: 'home' }];
+
+    if (abilities?.users) {
+        items.push({ label: 'Users', url: route('tenant.users.index'), icon: 'users' });
+    }
+
+    return items;
+}
+
+function SidebarLink({ link, currentUrl }) {
+    const active = isCurrent(currentUrl, link.url);
+
+    return (
+        <BrandLink
+            href={link.url}
+            current={active}
+            className={
+                'inline-flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand ' +
+                (active ? 'bg-brand text-brand-contrast' : 'text-gray-700 hover:bg-gray-100 hover:text-brand')
+            }
+        >
+            <BrandIcon name={link.icon} />
+            <span>{link.label}</span>
+        </BrandLink>
+    );
+}
+
 export default function TenantLayout({ children }) {
     const page = usePage();
-    const { auth, branding } = page.props;
+    const { auth, branding, flash } = page.props;
     const pageUrl = page.url ?? '';
     const links = branding?.sidebar_links ?? [];
 
@@ -160,26 +188,12 @@ export default function TenantLayout({ children }) {
                 </div>
 
                 <nav className="flex flex-1 flex-col gap-1 px-3" aria-label="Sidebar">
-                    {links.map((link) => {
-                        const active = isCurrent(pageUrl, link.url);
-
-                        return (
-                            <BrandLink
-                                key={`${link.label}-${link.url}`}
-                                href={link.url}
-                                current={active}
-                                className={
-                                    'inline-flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand ' +
-                                    (active
-                                        ? 'bg-brand text-brand-contrast'
-                                        : 'text-gray-700 hover:bg-gray-100 hover:text-brand')
-                                }
-                            >
-                                <BrandIcon name={link.icon} />
-                                <span>{link.label}</span>
-                            </BrandLink>
-                        );
-                    })}
+                    {builtInLinks(auth?.abilities).map((link) => (
+                        <SidebarLink key={link.url} link={link} currentUrl={pageUrl} />
+                    ))}
+                    {links.map((link) => (
+                        <SidebarLink key={`${link.label}-${link.url}`} link={link} currentUrl={pageUrl} />
+                    ))}
                 </nav>
 
                 <div className="border-t border-gray-200 px-4 py-4">
@@ -196,7 +210,23 @@ export default function TenantLayout({ children }) {
             </aside>
 
             <div className="flex min-w-0 flex-1 flex-col">
-                <main className="flex-1">{children}</main>
+                <main className="flex-1">
+                    {(flash?.success || flash?.error) && (
+                        <div className="mx-auto max-w-7xl space-y-3 px-4 pt-6 sm:px-6 lg:px-8">
+                            {flash.success && (
+                                <div role="status" className="rounded-md bg-green-50 p-4 text-sm text-green-800">
+                                    {flash.success}
+                                </div>
+                            )}
+                            {flash.error && (
+                                <div role="alert" className="rounded-md bg-red-50 p-4 text-sm text-red-800">
+                                    {flash.error}
+                                </div>
+                            )}
+                        </div>
+                    )}
+                    {children}
+                </main>
                 <TenantFooter branding={branding} />
             </div>
         </div>

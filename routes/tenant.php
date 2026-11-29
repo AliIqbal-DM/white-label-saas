@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Tenant\AuthenticatedSessionController;
 use App\Http\Controllers\Tenant\BrandingAssetController;
 use App\Http\Controllers\Tenant\DashboardController;
+use App\Http\Controllers\Tenant\UserController;
 use App\Http\Middleware\EnsureTenantIsActive;
 use App\Http\Middleware\UseTenantGuard;
 use Illuminate\Support\Facades\Route;
@@ -49,5 +50,16 @@ Route::middleware([
     Route::middleware('auth:tenant')->group(function () {
         Route::get('dashboard', DashboardController::class)->name('dashboard');
         Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
+
+        // {user} is bound from this tenant's database. Tenancy is already
+        // initialized, so the same numeric id in another tenant is a different row,
+        // and an id that exists only there is a 404 here.
+        Route::get('users', [UserController::class, 'index'])->name('users.index');
+        Route::get('users/create', [UserController::class, 'create'])->name('users.create');
+        Route::post('users', [UserController::class, 'store'])->name('users.store');
+        Route::get('users/{user}/edit', [UserController::class, 'edit'])->name('users.edit');
+        Route::put('users/{user}', [UserController::class, 'update'])->name('users.update');
+        Route::put('users/{user}/password', [UserController::class, 'password'])->name('users.password');
+        Route::delete('users/{user}', [UserController::class, 'destroy'])->name('users.destroy');
     });
 });
