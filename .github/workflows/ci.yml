@@ -13,6 +13,9 @@ jobs:
   test:
     runs-on: ubuntu-latest
 
+    # MySQL holds the central test database and the database queue.
+    # Isolation tests call queue:work --stop-when-empty themselves, so
+    # there is no queue-worker service. Redis is for the tagged-cache group.
     services:
       mysql:
         image: mysql:8.0
@@ -73,6 +76,11 @@ jobs:
 
       - name: Run tenancy tests
         run: vendor/bin/phpunit --configuration=phpunit.tenancy.xml
+
+      - name: Run redis isolation tests
+        env:
+          REDIS_TESTS: "1"
+        run: vendor/bin/phpunit --configuration=phpunit.tenancy.xml --group redis
 
       - name: Check formatting
         run: vendor/bin/pint --test

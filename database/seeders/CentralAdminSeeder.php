@@ -9,7 +9,7 @@ use Illuminate\Database\Seeder;
 class CentralAdminSeeder extends Seeder
 {
     /**
-     * Seed the central admin used for local login.
+     * Local demo accounts. The password is "password", and it is for a demo only.
      */
     public function run(): void
     {

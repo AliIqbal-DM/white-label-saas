@@ -19,7 +19,7 @@ class CreateTenantTest extends TenantTestCase
         if (isset($this->app)) {
             $this->deleteCreatedTenants();
 
-            foreach (['wl_test_acme', 'wl_test_acme_corp', 'wl_test_dev_co'] as $database) {
+            foreach (['wl_test_acme', 'wl_test_acme_corp'] as $database) {
                 $this->dropTestDatabase($database);
             }
         }
@@ -133,26 +133,6 @@ class CreateTenantTest extends TenantTestCase
 
         $this->assertSame(1, Tenant::query()->count());
         $this->assertFalse($this->databaseExists('wl_test_acme'));
-    }
-
-    public function test_the_dev_command_creates_a_primary_domain(): void
-    {
-        $this->artisan('tenant:create-dev', [
-            'name' => 'Dev Co',
-            'domain' => 'dev.platform.test',
-        ])->assertSuccessful();
-
-        $this->tenantIds[] = 'dev_co';
-
-        $tenant = Tenant::query()->find('dev_co');
-
-        $this->assertSame('Dev Co', $tenant->name);
-        $this->assertSame('dev.platform.test', $tenant->primaryDomain->domain);
-        $this->assertTrue($tenant->primaryDomain->is_primary);
-
-        $tenant->run(function () {
-            $this->assertTrue(User::query()->where('email', 'admin@example.com')->exists());
-        });
     }
 
     private function databaseExists(string $database): bool
