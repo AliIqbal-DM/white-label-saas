@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Tenant;
 
 use App\Actions\Impersonation\EndImpersonation;
+use App\Enums\ImpersonationEndReason;
 use App\Events\ImpersonationStarted;
 use App\Http\Controllers\Controller;
 use App\Models\CentralAdmin;
@@ -82,6 +83,6 @@ class ImpersonationController extends Controller
             return redirect()->route('tenant.dashboard');
         }
 
-        return $end();
+        return $end(ImpersonationEndReason::Stopped);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Impersonation;
 
+use App\Enums\ImpersonationEndReason;
 use App\Events\ImpersonationEnded;
 use App\Support\Impersonation;
 use Illuminate\Support\Facades\Auth;
@@ -15,18 +16,13 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class EndImpersonation
 {
-    public function __invoke(): Response
+    public function __invoke(ImpersonationEndReason $reason): Response
     {
         $current = Impersonation::current() ?? [];
-
-        // v3.10 UserImpersonation has no stopImpersonating(). On 4.x that
-        // method logs out the guard stored in the session. This flow always
-        // logged in the tenant guard, so that is the guard logged out.
-        Auth::guard('tenant')->logout();
-        Impersonation::forget();
-
         $endedAt = now()->toIso8601String();
 
+        // The end listener reads the audit id from the session record.
+        // Forget runs after the event so that id is still there.
         event(new ImpersonationEnded(
             tenantId: (string) tenant()->getTenantKey(),
             targetUserId: (string) ($current['target_user_id'] ?? ''),
@@ -35,7 +31,14 @@ class EndImpersonation
             context: (string) ($current['context'] ?? 'central'),
             startedAt: (string) ($current['started_at'] ?? $endedAt),
             endedAt: $endedAt,
+            reason: $reason,
         ));
+
+        // v3.10 UserImpersonation has no stopImpersonating(). On 4.x that
+        // method logs out the guard stored in the session. This flow always
+        // logged in the tenant guard, so that is the guard logged out.
+        Auth::guard('tenant')->logout();
+        Impersonation::forget();
 
         // The browser is on the tenant host. A normal redirect is followed
         // inside Inertia's request and never reaches the central domain.

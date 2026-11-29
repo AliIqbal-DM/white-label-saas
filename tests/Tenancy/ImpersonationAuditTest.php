@@ -117,6 +117,62 @@ class ImpersonationAuditTest extends TenantTestCase
         $this->assertSame((string) $beaId, $log->target_user_id);
     }
 
+    public function test_stop_sets_ended_at_and_reason_stopped(): void
+    {
+        [$tenant, $admin, $userId, $redeem] = $this->impersonate();
+
+        $stop = $this->replaySession($redeem)
+            ->post('http://acme.platform.test/impersonation/stop');
+
+        $stop->assertRedirect(central_url('/tenants/acme'));
+        $stop->assertSessionMissing('impersonation');
+
+        $log = ImpersonationLog::query()->firstOrFail();
+
+        $this->assertNotNull($log->ended_at);
+        $this->assertSame(ImpersonationEndReason::Stopped, $log->ended_reason);
+        $this->assertTrue($log->ended_at->greaterThanOrEqualTo($log->started_at));
+        $this->assertGuest('tenant');
+    }
+
+    public function test_log_out_sets_ended_reason_logged_out(): void
+    {
+        [$tenant, $admin, $userId, $redeem] = $this->impersonate();
+
+        $logout = $this->replaySession($redeem)->post(
+            'http://acme.platform.test/logout',
+            [],
+            ['X-Inertia' => 'true'],
+        );
+
+        $logout->assertStatus(409);
+        $this->assertSame(central_url('/tenants/acme'), $logout->headers->get('X-Inertia-Location'));
+        $logout->assertSessionMissing('impersonation');
+
+        $log = ImpersonationLog::query()->firstOrFail();
+
+        $this->assertNotNull($log->ended_at);
+        $this->assertSame(ImpersonationEndReason::LoggedOut, $log->ended_reason);
+        $this->assertGuest('tenant');
+    }
+
+    public function test_the_end_listener_ignores_a_missing_audit_id(): void
+    {
+        [$tenant, $admin, $userId, $redeem] = $this->impersonate();
+        $this->forgetAuditLogId($tenant, $redeem);
+
+        $stop = $this->replaySession($redeem)
+            ->post('http://acme.platform.test/impersonation/stop');
+
+        $stop->assertRedirect(central_url('/tenants/acme'));
+
+        $log = ImpersonationLog::query()->firstOrFail();
+
+        $this->assertNull($log->ended_at);
+        $this->assertNull($log->ended_reason);
+        $this->assertGuest('tenant');
+    }
+
     public function test_an_open_log_can_be_ended_once_and_nothing_else_can_change(): void
     {
         $log = $this->openLog();
@@ -152,6 +208,41 @@ class ImpersonationAuditTest extends TenantTestCase
         } catch (LogicException) {
             $this->assertNotNull(ImpersonationLog::query()->find($log->id));
         }
+    }
+
+    /**
+     * @return array{0: Tenant, 1: CentralAdmin, 2: int, 3: TestResponse}
+     */
+    private function impersonate(): array
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test', [
+            'email' => 'ada@acme.test',
+        ]);
+        $admin = CentralAdmin::factory()->create([
+            'name' => 'Sam Support',
+            'email' => 'sam@platform.test',
+            'role' => CentralRole::Support,
+        ]);
+        $userId = (int) $tenant->run(fn () => User::query()->where('email', 'ada@acme.test')->value('id'));
+        $redeem = $this->get($this->start($admin, $tenant, $userId))
+            ->assertRedirect('http://acme.platform.test/dashboard');
+
+        return [$tenant, $admin, $userId, $redeem];
+    }
+
+    private function forgetAuditLogId(Tenant $tenant, TestResponse $response): void
+    {
+        $sessionId = $response->getCookie(config('session.cookie'))->getValue();
+
+        $tenant->run(function () use ($sessionId) {
+            $payload = DB::table('sessions')->where('id', $sessionId)->value('payload');
+            $data = unserialize(base64_decode((string) $payload));
+            unset($data['impersonation']['audit_log_id']);
+
+            DB::table('sessions')->where('id', $sessionId)->update([
+                'payload' => base64_encode(serialize($data)),
+            ]);
+        });
     }
 
     private function start(CentralAdmin $admin, Tenant $tenant, int $userId): string
