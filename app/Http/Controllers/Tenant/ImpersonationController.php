@@ -9,9 +9,11 @@ use App\Http\Controllers\Controller;
 use App\Models\CentralAdmin;
 use App\Support\Impersonation;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Stancl\Tenancy\Database\Models\ImpersonationToken;
 use Stancl\Tenancy\Features\UserImpersonation;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 class ImpersonationController extends Controller
 {
@@ -58,14 +60,28 @@ class ImpersonationController extends Controller
             'started_at' => $startedAt,
         ]);
 
-        event(new ImpersonationStarted(
-            tenantId: (string) tenant()->getTenantKey(),
-            targetUserId: $targetUserId,
-            impersonatorType: $impersonatorType,
-            impersonatorId: (int) $impersonatorId,
-            context: 'central',
-            startedAt: $startedAt,
-        ));
+        try {
+            event(new ImpersonationStarted(
+                tenantId: (string) tenant()->getTenantKey(),
+                targetUserId: $targetUserId,
+                impersonatorType: $impersonatorType,
+                impersonatorId: (int) $impersonatorId,
+                context: 'central',
+                startedAt: $startedAt,
+            ));
+        } catch (Throwable $exception) {
+            report($exception);
+
+            // An impersonation with no audit row cannot be traced afterwards.
+            // The token is already spent and the tenant user is already signed
+            // in, so continuing would let someone act as that user with no record.
+            Auth::guard('tenant')->logout();
+            Impersonation::forget();
+
+            return redirect()
+                ->route('tenant.login')
+                ->with('error', 'The impersonation could not be recorded, so it was cancelled.');
+        }
 
         $response->headers->set('Cache-Control', 'no-store');
         $response->headers->set('Referrer-Policy', 'no-referrer');

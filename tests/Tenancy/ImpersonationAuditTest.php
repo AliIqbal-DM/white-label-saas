@@ -7,13 +7,17 @@ use App\Enums\ImpersonationContext;
 use App\Enums\ImpersonationEndReason;
 use App\Enums\ImpersonatorType;
 use App\Enums\TenantRole;
+use App\Events\ImpersonationStarted;
 use App\Models\CentralAdmin;
 use App\Models\ImpersonationLog;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
 use LogicException;
+use RuntimeException;
 
 class ImpersonationAuditTest extends TenantTestCase
 {
@@ -173,6 +177,43 @@ class ImpersonationAuditTest extends TenantTestCase
         $this->assertGuest('tenant');
     }
 
+    public function test_an_impersonation_is_cancelled_when_it_cannot_be_recorded(): void
+    {
+        Event::forget(ImpersonationStarted::class);
+        Event::listen(ImpersonationStarted::class, function (ImpersonationStarted $event): void {
+            throw new RuntimeException('audit write failed');
+        });
+
+        $tenant = $this->createTenant('acme', 'acme.platform.test', [
+            'email' => 'ada@acme.test',
+        ]);
+        $admin = CentralAdmin::factory()->create([
+            'name' => 'Sam Support',
+            'email' => 'sam@platform.test',
+            'role' => CentralRole::Support,
+        ]);
+        $userId = (int) $tenant->run(fn () => User::query()->where('email', 'ada@acme.test')->value('id'));
+
+        $redeem = $this->get($this->start($admin, $tenant, $userId));
+
+        $redeem->assertRedirect('http://acme.platform.test/login');
+        $redeem->assertSessionHas('error', 'The impersonation could not be recorded, so it was cancelled.');
+        $this->assertGuest('tenant');
+        $this->assertSame(0, ImpersonationLog::query()->count());
+        $this->assertArrayNotHasKey('impersonation', $this->sessionPayload($tenant, $redeem));
+
+        $this->replaySession($redeem)
+            ->get('http://acme.platform.test/login')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Tenant/Login')
+                ->where('flash.error', 'The impersonation could not be recorded, so it was cancelled.'));
+
+        $this->replaySession($redeem)
+            ->get('http://acme.platform.test/dashboard')
+            ->assertRedirect(route('tenant.login'));
+    }
+
     public function test_an_open_log_can_be_ended_once_and_nothing_else_can_change(): void
     {
         $log = $this->openLog();
@@ -285,6 +326,17 @@ class ImpersonationAuditTest extends TenantTestCase
      */
     private function impersonation(Tenant $tenant, TestResponse $response): array
     {
+        $data = $this->sessionPayload($tenant, $response);
+        $this->assertIsArray($data['impersonation'] ?? null);
+
+        return $data['impersonation'];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function sessionPayload(Tenant $tenant, TestResponse $response): array
+    {
         $sessionId = $response->getCookie(config('session.cookie'))->getValue();
 
         $payload = $tenant->run(function () use ($sessionId) {
@@ -295,9 +347,8 @@ class ImpersonationAuditTest extends TenantTestCase
 
         $data = unserialize(base64_decode($payload));
         $this->assertIsArray($data);
-        $this->assertIsArray($data['impersonation'] ?? null);
 
-        return $data['impersonation'];
+        return $data;
     }
 
     private function openLog(): ImpersonationLog
