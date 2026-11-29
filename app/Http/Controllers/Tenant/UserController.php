@@ -104,6 +104,9 @@ class UserController extends Controller
             'ownAccount' => $actor->is($user),
             'canDelete' => $actor->can('delete', $user),
             'canSetPassword' => $actor->can('resetPassword', $user),
+            // UserPolicy::impersonate is what the button posts to. It is
+            // false for an admin, for your own row, and while impersonating.
+            'canImpersonate' => $actor->can('impersonate', $user),
         ]);
     }
 
@@ -160,7 +163,7 @@ class UserController extends Controller
     }
 
     /**
-     * @return array{id: int, name: string, email: string, role: string, created_at: string|null, canDelete: bool}
+     * @return array{id: int, name: string, email: string, role: string, created_at: string|null, canDelete: bool, canImpersonate: bool}
      */
     private function summarize(User $user, User $actor): array
     {
@@ -171,6 +174,9 @@ class UserController extends Controller
             'role' => $user->role->value,
             'created_at' => $user->created_at?->format('M j, Y'),
             'canDelete' => $actor->can('delete', $user),
+            // The same ability the impersonate route checks. The page hides
+            // the button when this is false.
+            'canImpersonate' => $actor->can('impersonate', $user),
         ];
     }
 

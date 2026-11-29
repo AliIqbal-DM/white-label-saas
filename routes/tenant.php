@@ -11,6 +11,8 @@ use App\Http\Controllers\Tenant\ContactNoteController;
 use App\Http\Controllers\Tenant\DashboardController;
 use App\Http\Controllers\Tenant\ImpersonationController;
 use App\Http\Controllers\Tenant\UserController;
+use App\Http\Controllers\Tenant\UserImpersonationController;
+use App\Http\Middleware\EnforceImpersonationLimit;
 use App\Http\Middleware\EnsureTenantIsActive;
 use App\Http\Middleware\PreventWhileImpersonating;
 use App\Http\Middleware\UseTenantGuard;
@@ -70,7 +72,8 @@ Route::middleware([
 
     // auth:tenant selects the tenant guard again once someone is signed in,
     // which is what Gate reads for the policies on these routes.
-    Route::middleware('auth:tenant')->group(function () {
+    // The limit runs after auth, so only a signed-in impersonation is checked.
+    Route::middleware(['auth:tenant', EnforceImpersonationLimit::class])->group(function () {
         Route::get('dashboard', DashboardController::class)->name('dashboard');
         Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 
@@ -100,6 +103,10 @@ Route::middleware([
         // {user} is bound from this tenant's database. Tenancy is already
         // initialized, so the same numeric id in another tenant is a different row,
         // and an id that exists only there is a 404 here.
+        // CSRF comes from the web group. UserPolicy::impersonate is what
+        // allows the request. An id missing from this tenant is 404.
+        Route::post('users/{user}/impersonate', [UserImpersonationController::class, 'store'])
+            ->name('users.impersonate');
         Route::get('users', [UserController::class, 'index'])->name('users.index');
         Route::get('users/create', [UserController::class, 'create'])->name('users.create');
         Route::post('users', [UserController::class, 'store'])->name('users.store');

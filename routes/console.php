@@ -9,3 +9,4 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('impersonation:prune')->everyTenMinutes();
+Schedule::command('impersonation:close-stale')->everyTenMinutes();

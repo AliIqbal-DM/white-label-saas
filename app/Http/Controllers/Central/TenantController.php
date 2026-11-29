@@ -10,6 +10,7 @@ use App\Http\Requests\Central\IndexTenantsRequest;
 use App\Http\Requests\Central\UpdateTenantRequest;
 use App\Models\CentralAdmin;
 use App\Models\Domain;
+use App\Models\ImpersonationLog;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -76,6 +77,11 @@ class TenantController extends Controller
             // so the tab is omitted unless this admin may change the tenant.
             'brandingUrl' => $admin->can('update', $tenant)
                 ? route('central.tenants.branding.edit', $tenant)
+                : null,
+            // The audit log is super-admin only. The link opens it already
+            // filtered to this tenant. Support gets null and no link.
+            'auditUrl' => $admin->can('viewAny', ImpersonationLog::class)
+                ? route('central.impersonations.index', ['tenant' => $tenant->id])
                 : null,
             'users' => $this->users($tenant, $search),
             'userSearch' => $search,

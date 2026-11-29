@@ -4,7 +4,7 @@ namespace App\Events;
 
 /**
  * Fired after a token has logged a tenant user in.
- * The audit log listens in a later change. Nothing persists this yet.
+ * RecordImpersonationStarted writes the audit row from this.
  */
 class ImpersonationStarted
 {

@@ -9,7 +9,14 @@ import TenantLayout from '@/Layouts/TenantLayout';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
-export default function Edit({ user, roles, ownAccount, canDelete, canSetPassword }) {
+export default function Edit({
+    user,
+    roles,
+    ownAccount,
+    canDelete,
+    canSetPassword,
+    canImpersonate,
+}) {
     const impersonating = Boolean(usePage().props.impersonation);
     const profile = useForm({
         name: user.name,
@@ -21,7 +28,9 @@ export default function Edit({ user, roles, ownAccount, canDelete, canSetPasswor
         password_confirmation: '',
     });
     const remove = useForm({});
+    const impersonate = useForm({});
     const [confirmingDelete, setConfirmingDelete] = useState(false);
+    const [confirmingLogin, setConfirmingLogin] = useState(false);
 
     const saveProfile = (event) => {
         event.preventDefault();
@@ -46,6 +55,12 @@ export default function Edit({ user, roles, ownAccount, canDelete, canSetPasswor
         remove.delete(route('tenant.users.destroy', user.id));
     };
 
+    const confirmLoginAs = (event) => {
+        event.preventDefault();
+
+        impersonate.post(route('tenant.users.impersonate', user.id));
+    };
+
     return (
         <TenantLayout>
             <Head title={`Edit ${user.name}`} />
@@ -56,9 +71,21 @@ export default function Edit({ user, roles, ownAccount, canDelete, canSetPasswor
                         onSubmit={saveProfile}
                         className="space-y-6 bg-white p-6 shadow-sm sm:rounded-lg"
                     >
-                        <h1 className="text-xl font-semibold text-gray-900">
-                            Edit {user.name}
-                        </h1>
+                        <div className="flex items-center justify-between gap-4">
+                            <h1 className="text-xl font-semibold text-gray-900">
+                                Edit {user.name}
+                            </h1>
+
+                            {canImpersonate && (
+                                <button
+                                    type="button"
+                                    onClick={() => setConfirmingLogin(true)}
+                                    className="text-sm font-medium text-brand hover:text-accent"
+                                >
+                                    Log in as
+                                </button>
+                            )}
+                        </div>
 
                         <div>
                             <InputLabel htmlFor="name" value="Name" />
@@ -254,6 +281,37 @@ export default function Edit({ user, roles, ownAccount, canDelete, canSetPasswor
                     )}
                 </div>
             </div>
+
+            <Modal
+                show={confirmingLogin}
+                onClose={() => setConfirmingLogin(false)}
+            >
+                <form onSubmit={confirmLoginAs} className="p-6">
+                    <h2 className="text-lg font-medium text-gray-900">
+                        Log in as {user.name}
+                    </h2>
+
+                    <p className="mt-2 text-sm text-gray-600">
+                        You will be signed in as {user.name}. Stop returns
+                        you to the users page.
+                    </p>
+
+                    <div className="mt-6 flex justify-end gap-3">
+                        <SecondaryButton
+                            onClick={() => setConfirmingLogin(false)}
+                        >
+                            Cancel
+                        </SecondaryButton>
+
+                        <PrimaryButton
+                            brand
+                            disabled={impersonate.processing}
+                        >
+                            Log in as
+                        </PrimaryButton>
+                    </div>
+                </form>
+            </Modal>
 
             <Modal
                 show={confirmingDelete}

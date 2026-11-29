@@ -133,12 +133,17 @@ export function TenantFooter({ branding }) {
 }
 
 export function TenantGuestLayout({ children }) {
-    const { branding } = usePage().props;
+    const { branding, flash } = usePage().props;
 
     return (
         <div className="flex min-h-screen flex-col bg-gray-100">
             <div className="flex flex-1 flex-col items-center px-4 pt-8 sm:justify-center">
                 <BrandMark branding={branding} />
+                {flash?.error && (
+                    <div role="alert" className="mt-6 w-full max-w-md rounded-md bg-red-50 p-4 text-sm text-red-800">
+                        {flash.error}
+                    </div>
+                )}
                 <div className="mt-6 w-full max-w-md overflow-hidden bg-white px-6 py-4 shadow-sm sm:rounded-lg">
                     {children}
                 </div>

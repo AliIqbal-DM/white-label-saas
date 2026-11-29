@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Models\User;
+use App\Support\Impersonation;
 
 /**
  * A tenant admin manages the tenant's users.
@@ -51,5 +52,28 @@ class UserPolicy
         }
 
         return $user->isAdmin();
+    }
+
+    /**
+     * A tenant admin may impersonate someone they strictly outrank, so an
+     * admin can sign in as a user and never as another admin. A user
+     * outranks nobody. The actor cannot impersonate themselves, and a
+     * session that is already impersonating cannot start another one.
+     */
+    public function impersonate(User $actor, User $target): bool
+    {
+        if (Impersonation::active()) {
+            return false;
+        }
+
+        if ($actor->is($target)) {
+            return false;
+        }
+
+        if (! $actor->isAdmin()) {
+            return false;
+        }
+
+        return $actor->role->outranks($target->role);
     }
 }

@@ -263,9 +263,10 @@ class CentralImpersonationTest extends TenantTestCase
             'impersonator_type' => 'central_admin',
             'impersonator_id' => $admin->id,
             'impersonator_name' => 'Ada Central',
+            'impersonator_email' => $admin->email,
             'target_user_id' => (string) $beaId,
             'context' => 'central',
-        ], collect($session)->except('started_at')->all());
+        ], collect($session)->except(['started_at', 'audit_log_id'])->all());
         $this->assertNotSame('', $session['started_at']);
 
         Event::assertDispatched(ImpersonationStarted::class, function (ImpersonationStarted $event) use ($admin, $beaId, $session) {
