@@ -14,6 +14,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
@@ -379,6 +380,21 @@ class ImpersonationAuditTest extends TenantTestCase
         } catch (LogicException) {
             $this->assertNotNull(ImpersonationLog::query()->find($log->id));
         }
+    }
+
+    public function test_ending_a_row_twice_keeps_the_first_ending(): void
+    {
+        $log = $this->openLog();
+        $first = Carbon::parse('2026-11-29 13:00:00');
+        $second = Carbon::parse('2026-11-29 14:00:00');
+
+        $this->assertTrue(ImpersonationLog::markEnded($log->id, ImpersonationEndReason::Stopped, $first));
+        $this->assertFalse(ImpersonationLog::markEnded($log->id, ImpersonationEndReason::Expired, $second));
+
+        $log->refresh();
+
+        $this->assertSame('2026-11-29 13:00:00', $log->ended_at->format('Y-m-d H:i:s'));
+        $this->assertSame(ImpersonationEndReason::Stopped, $log->ended_reason);
     }
 
     /**

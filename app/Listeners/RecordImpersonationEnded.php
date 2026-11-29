@@ -5,6 +5,7 @@ namespace App\Listeners;
 use App\Events\ImpersonationEnded;
 use App\Models\ImpersonationLog;
 use App\Support\Impersonation;
+use Illuminate\Support\Carbon;
 
 /**
  * Closes the audit row once. A session with no audit id is ignored so a
@@ -20,14 +21,8 @@ class RecordImpersonationEnded
             return;
         }
 
-        $log = ImpersonationLog::query()->find($id);
-
-        if ($log === null || $log->ended_at !== null) {
-            return;
-        }
-
-        $log->ended_at = $event->endedAt;
-        $log->ended_reason = $event->reason;
-        $log->save();
+        // markEnded is atomic. A row that is already closed, or missing,
+        // comes back false and Stop still finishes.
+        ImpersonationLog::markEnded($id, $event->reason, Carbon::parse($event->endedAt));
     }
 }

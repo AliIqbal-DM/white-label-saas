@@ -12,8 +12,8 @@ use Illuminate\Console\Command;
  * 10 minutes so it does not race that request, then sets ended_at to the
  * moment the limit was reached.
  *
- * Rows are saved through the model. A query-builder update would bypass
- * the append-only guard on ImpersonationLog.
+ * Each row is closed with markEnded(), which sets only the two end
+ * columns and only while the row is still open.
  */
 class CloseStaleImpersonations extends Command
 {
@@ -34,14 +34,11 @@ class CloseStaleImpersonations extends Command
             ->orderBy('id')
             ->lazyById()
             ->each(function (ImpersonationLog $log) use ($max, &$closed): void {
-                if ($log->ended_at !== null) {
-                    return;
-                }
+                $endedAt = $log->started_at->copy()->addMinutes($max);
 
-                $log->ended_at = $log->started_at->copy()->addMinutes($max);
-                $log->ended_reason = ImpersonationEndReason::Expired;
-                $log->save();
-                $closed++;
+                if (ImpersonationLog::markEnded((int) $log->getKey(), ImpersonationEndReason::Expired, $endedAt)) {
+                    $closed++;
+                }
             });
 
         $this->info("Closed {$closed} stale impersonation logs.");
