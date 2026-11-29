@@ -37,10 +37,6 @@ class TenantContactPagesTest extends TenantTestCase
                 ->component('Tenant/Contacts/Create')
                 ->where('tags.0.name', 'vip'));
 
-        $this->get('http://acme.platform.test/contacts/import')
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('Tenant/Contacts/Import'));
-
         $this->followingRedirects()
             ->from('http://acme.platform.test/contacts/create')
             ->post('http://acme.platform.test/contacts', [
@@ -606,7 +602,11 @@ class TenantContactPagesTest extends TenantTestCase
             ['get', 'contacts'],
             ['get', 'contacts/create'],
             ['post', 'contacts'],
-            ['get', 'contacts/import'],
+            ['get', 'imports'],
+            ['get', 'imports/create'],
+            ['post', 'imports'],
+            ['get', 'imports/sample'],
+            ['get', 'imports/1'],
             ['get', 'contacts/1'],
             ['get', 'contacts/1/edit'],
             ['put', 'contacts/1'],

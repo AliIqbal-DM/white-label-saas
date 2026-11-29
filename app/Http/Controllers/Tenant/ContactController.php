@@ -188,16 +188,6 @@ class ContactController extends Controller
             ->with('success', 'Contact deleted.');
     }
 
-    /**
-     * Placeholder until the CSV import screen exists.
-     */
-    public function import(): Response
-    {
-        $this->authorize('viewAny', Contact::class);
-
-        return Inertia::render('Tenant/Contacts/Import');
-    }
-
     private function actor(Request $request): User
     {
         $actor = $request->user('tenant');

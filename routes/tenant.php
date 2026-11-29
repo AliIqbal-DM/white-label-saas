@@ -6,6 +6,7 @@ use App\Http\Controllers\Tenant\AccountController;
 use App\Http\Controllers\Tenant\AuthenticatedSessionController;
 use App\Http\Controllers\Tenant\BrandingAssetController;
 use App\Http\Controllers\Tenant\ContactController;
+use App\Http\Controllers\Tenant\ContactImportController;
 use App\Http\Controllers\Tenant\ContactNoteController;
 use App\Http\Controllers\Tenant\DashboardController;
 use App\Http\Controllers\Tenant\UserController;
@@ -61,7 +62,6 @@ Route::middleware([
         Route::get('contacts', [ContactController::class, 'index'])->name('contacts.index');
         Route::get('contacts/create', [ContactController::class, 'create'])->name('contacts.create');
         Route::post('contacts', [ContactController::class, 'store'])->name('contacts.store');
-        Route::get('contacts/import', [ContactController::class, 'import'])->name('contacts.import');
         Route::get('contacts/{contact}', [ContactController::class, 'show'])->name('contacts.show');
         Route::get('contacts/{contact}/edit', [ContactController::class, 'edit'])->name('contacts.edit');
         Route::put('contacts/{contact}', [ContactController::class, 'update'])->name('contacts.update');
@@ -69,6 +69,14 @@ Route::middleware([
         Route::post('contacts/{contact}/notes', [ContactNoteController::class, 'store'])->name('contacts.notes.store');
         Route::put('contacts/{contact}/notes/{note}', [ContactNoteController::class, 'update'])->name('contacts.notes.update');
         Route::delete('contacts/{contact}/notes/{note}', [ContactNoteController::class, 'destroy'])->name('contacts.notes.destroy');
+
+        // The upload is stored on this tenant's local disk. ImportContactsJob
+        // is queued with the import id, and the worker restores this tenant.
+        Route::get('imports', [ContactImportController::class, 'index'])->name('imports.index');
+        Route::get('imports/create', [ContactImportController::class, 'create'])->name('imports.create');
+        Route::post('imports', [ContactImportController::class, 'store'])->name('imports.store');
+        Route::get('imports/sample', [ContactImportController::class, 'sample'])->name('imports.sample');
+        Route::get('imports/{import}', [ContactImportController::class, 'show'])->name('imports.show');
 
         // {user} is bound from this tenant's database. Tenancy is already
         // initialized, so the same numeric id in another tenant is a different row,

@@ -53,7 +53,7 @@ export default function Index({ contacts, filters, tags }) {
 
                         <div className="flex items-center gap-3">
                             <Link
-                                href={route('tenant.contacts.import')}
+                                href={route('tenant.imports.create')}
                                 className="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-widest text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2"
                             >
                                 Import CSV
