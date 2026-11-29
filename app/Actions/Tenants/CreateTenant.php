@@ -18,8 +18,8 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * Provision a tenant. Each operation in this folder is one step, so the dev
- * command and later controllers call the same code instead of a shared service.
+ * Provision a tenant. Each operation in this folder is one step, so the
+ * wizard, the demo seeder, and the controllers call the same code.
  */
 class CreateTenant
 {
