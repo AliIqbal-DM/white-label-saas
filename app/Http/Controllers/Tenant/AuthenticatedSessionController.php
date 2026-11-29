@@ -32,9 +32,9 @@ class AuthenticatedSessionController extends Controller
 
     public function destroy(Request $request, EndImpersonation $end): HttpResponse
     {
-        // Log out during an impersonation is the same exit as Stop, with
-        // its own audit reason. The return is a Response because an Inertia
-        // visit gets a 409 location, not a RedirectResponse.
+        // Log out during an impersonation ends it with its own audit reason.
+        // A central one returns a 409 location to the central domain. A
+        // tenant one is a normal redirect to this tenant's login.
         if (Impersonation::active()) {
             return $end(ImpersonationEndReason::LoggedOut);
         }

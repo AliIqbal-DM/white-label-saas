@@ -2,9 +2,12 @@
 
 namespace Tests\Tenancy;
 
+use App\Actions\Impersonation\EndImpersonation;
 use App\Enums\CentralRole;
 use App\Enums\ImpersonationContext;
+use App\Enums\ImpersonationEndReason;
 use App\Enums\ImpersonatorType;
+use App\Enums\TenantRole;
 use App\Events\ImpersonationStarted;
 use App\Models\CentralAdmin;
 use App\Models\ImpersonationLog;
@@ -12,6 +15,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use RuntimeException;
@@ -295,6 +299,260 @@ class TenantImpersonationTest extends TenantTestCase
         $this->replaySession($started)
             ->get('http://acme.platform.test/dashboard')
             ->assertRedirect(route('tenant.login'));
+    }
+
+    public function test_stop_restores_exactly_the_original_admin(): void
+    {
+        $tenant = $this->tenant();
+        $memberId = (int) $tenant->run(function () {
+            return User::factory()->user()->create([
+                'name' => 'Bea',
+                'email' => 'bea@acme.test',
+            ])->id;
+        });
+        $adminId = (int) $tenant->run(fn () => User::query()->where('email', 'ada@acme.test')->value('id'));
+
+        $login = $this->login('ada@acme.test');
+        $started = $this->replaySession($login)
+            ->post($this->impersonateUrl($memberId))
+            ->assertRedirect('http://acme.platform.test/dashboard');
+
+        $stop = $this->replaySession($started)
+            ->post('http://acme.platform.test/impersonation/stop');
+
+        $stop->assertRedirect('http://acme.platform.test/users');
+        $stop->assertSessionMissing('impersonation');
+
+        $sessionId = $stop->getCookie(config('session.cookie'))->getValue();
+        $tenant->run(function () use ($sessionId, $adminId) {
+            $this->assertSame(
+                $adminId,
+                (int) DB::table('sessions')->where('id', $sessionId)->value('user_id'),
+            );
+        });
+
+        $this->replaySession($stop)
+            ->get('http://acme.platform.test/dashboard')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('auth.user.email', 'ada@acme.test')
+                ->where('auth.user.name', 'Ada')
+                ->where('impersonation', null));
+
+        $log = ImpersonationLog::query()->firstOrFail();
+        $this->assertSame(ImpersonationEndReason::Stopped, $log->ended_reason);
+        $this->assertNotNull($log->ended_at);
+    }
+
+    public function test_stop_signs_out_when_the_original_admin_was_deleted(): void
+    {
+        [$tenant, $memberId, $adminId] = $this->adminAndMember();
+
+        $started = $this->replaySession($this->login('ada@acme.test'))
+            ->post($this->impersonateUrl($memberId))
+            ->assertRedirect('http://acme.platform.test/dashboard');
+
+        $tenant->run(fn () => User::query()->whereKey($adminId)->delete());
+
+        $stop = $this->replaySession($started)
+            ->post('http://acme.platform.test/impersonation/stop');
+
+        $stop->assertRedirect('http://acme.platform.test/login');
+        $stop->assertSessionHas('error', $this->unavailableAdminMessage());
+        $this->assertGuest('tenant');
+        $this->assertSame(ImpersonationEndReason::Stopped, ImpersonationLog::query()->firstOrFail()->ended_reason);
+    }
+
+    public function test_stop_signs_out_when_the_original_admin_was_demoted(): void
+    {
+        [$tenant, $memberId, $adminId] = $this->adminAndMember();
+
+        $started = $this->replaySession($this->login('ada@acme.test'))
+            ->post($this->impersonateUrl($memberId))
+            ->assertRedirect('http://acme.platform.test/dashboard');
+
+        $tenant->run(function () use ($adminId) {
+            $admin = User::query()->findOrFail($adminId);
+            $admin->role = TenantRole::User;
+            $admin->save();
+        });
+
+        $stop = $this->replaySession($started)
+            ->post('http://acme.platform.test/impersonation/stop');
+
+        $stop->assertRedirect('http://acme.platform.test/login');
+        $stop->assertSessionHas('error', $this->unavailableAdminMessage());
+        $this->assertGuest('tenant');
+        $this->assertSame(ImpersonationEndReason::Stopped, ImpersonationLog::query()->firstOrFail()->ended_reason);
+    }
+
+    public function test_log_out_during_a_tenant_impersonation_signs_out_completely(): void
+    {
+        $memberId = $this->member();
+        $started = $this->replaySession($this->login('ada@acme.test'))
+            ->post($this->impersonateUrl($memberId))
+            ->assertRedirect('http://acme.platform.test/dashboard');
+
+        $logout = $this->replaySession($started)->post(
+            'http://acme.platform.test/logout',
+            [],
+            ['X-Inertia' => 'true'],
+        );
+
+        $logout->assertRedirect('http://acme.platform.test/login');
+        $logout->assertSessionMissing('impersonation');
+        $this->assertGuest('tenant');
+
+        $this->replaySession($logout)
+            ->get('http://acme.platform.test/dashboard')
+            ->assertRedirect(route('tenant.login'));
+
+        $log = ImpersonationLog::query()->firstOrFail();
+        $this->assertSame(ImpersonationEndReason::LoggedOut, $log->ended_reason);
+        $this->assertNotNull($log->ended_at);
+    }
+
+    public function test_the_session_id_changes_when_switching_users_in_either_direction(): void
+    {
+        $memberId = $this->member();
+        $login = $this->login('ada@acme.test');
+        $adminSession = $login->getCookie(config('session.cookie'))->getValue();
+
+        $started = $this->replaySession($login)
+            ->post($this->impersonateUrl($memberId))
+            ->assertRedirect('http://acme.platform.test/dashboard');
+        $impersonatingSession = $started->getCookie(config('session.cookie'))->getValue();
+
+        $this->assertNotSame($adminSession, $impersonatingSession);
+
+        $stopped = $this->replaySession($started)
+            ->post('http://acme.platform.test/impersonation/stop');
+        $restoredSession = $stopped->getCookie(config('session.cookie'))->getValue();
+
+        $this->assertNotSame($impersonatingSession, $restoredSession);
+
+        $this->replaySession($stopped)
+            ->get('http://acme.platform.test/dashboard')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('auth.user.email', 'ada@acme.test'));
+    }
+
+    public function test_password_and_email_changes_are_blocked_during_a_tenant_impersonation(): void
+    {
+        $tenant = $this->tenant();
+        $memberId = (int) $tenant->run(function () {
+            return User::factory()->user()->create([
+                'name' => 'Bea',
+                'email' => 'bea@acme.test',
+                'password' => 'password',
+            ])->id;
+        });
+
+        $started = $this->replaySession($this->login('ada@acme.test'))
+            ->post($this->impersonateUrl($memberId))
+            ->assertRedirect('http://acme.platform.test/dashboard');
+
+        $this->replaySession($started)
+            ->put('http://acme.platform.test/account/password', [
+                'current_password' => 'password',
+                'password' => 'new-password',
+                'password_confirmation' => 'new-password',
+            ])
+            ->assertForbidden()
+            ->assertSessionHas('error', 'You cannot change a password while impersonating.');
+
+        $this->replaySession($started)
+            ->put('http://acme.platform.test/account/profile', [
+                'name' => 'Bea',
+                'email' => 'bea.changed@acme.test',
+                'current_password' => 'password',
+            ])
+            ->assertForbidden()
+            ->assertSessionHas('error', 'You cannot change an email address while impersonating.');
+
+        $tenant->run(function () use ($memberId) {
+            $bea = User::query()->findOrFail($memberId);
+            $this->assertSame('bea@acme.test', $bea->email);
+            $this->assertTrue(Hash::check('password', $bea->password));
+        });
+    }
+
+    public function test_the_time_limit_restores_the_admin_or_signs_out(): void
+    {
+        $tenant = $this->tenant();
+        $memberId = (int) $tenant->run(function () {
+            return User::factory()->user()->create([
+                'name' => 'Bea',
+                'email' => 'bea@acme.test',
+            ])->id;
+        });
+        $adminId = (int) $tenant->run(fn () => User::query()->where('email', 'ada@acme.test')->value('id'));
+
+        $started = $this->replaySession($this->login('ada@acme.test'))
+            ->post($this->impersonateUrl($memberId))
+            ->assertRedirect('http://acme.platform.test/dashboard');
+
+        $this->travel(61)->minutes();
+
+        $expired = $this->replaySession($started)
+            ->get('http://acme.platform.test/dashboard');
+
+        $expired->assertRedirect('http://acme.platform.test/users');
+
+        $this->replaySession($expired)
+            ->get('http://acme.platform.test/dashboard')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('auth.user.email', 'ada@acme.test'));
+
+        $this->assertSame(ImpersonationEndReason::Expired, ImpersonationLog::query()->firstOrFail()->ended_reason);
+
+        $this->discardSession();
+        $this->travelBack();
+
+        $again = $this->replaySession($this->login('ada@acme.test'))
+            ->post($this->impersonateUrl($memberId))
+            ->assertRedirect('http://acme.platform.test/dashboard');
+
+        $tenant->run(function () use ($adminId) {
+            $admin = User::query()->findOrFail($adminId);
+            $admin->role = TenantRole::User;
+            $admin->save();
+        });
+
+        $this->travel(61)->minutes();
+
+        $signedOut = $this->replaySession($again)
+            ->get('http://acme.platform.test/dashboard');
+
+        $signedOut->assertRedirect('http://acme.platform.test/login');
+        $signedOut->assertSessionHas('error', $this->unavailableAdminMessage());
+        $this->assertGuest('tenant');
+        $this->assertSame(
+            2,
+            ImpersonationLog::query()->where('ended_reason', ImpersonationEndReason::Expired)->count(),
+        );
+    }
+
+    private function unavailableAdminMessage(): string
+    {
+        return EndImpersonation::UNAVAILABLE_ADMIN;
+    }
+
+    /**
+     * @return array{0: Tenant, 1: int, 2: int}
+     */
+    private function adminAndMember(): array
+    {
+        $tenant = $this->tenant();
+        $memberId = (int) $tenant->run(function () {
+            return User::factory()->user()->create([
+                'name' => 'Bea',
+                'email' => 'bea@acme.test',
+            ])->id;
+        });
+        $adminId = (int) $tenant->run(fn () => User::query()->where('email', 'ada@acme.test')->value('id'));
+
+        return [$tenant, $memberId, $adminId];
     }
 
     private function member(): int

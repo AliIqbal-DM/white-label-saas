@@ -9,8 +9,9 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * While a central admin is impersonating, password and email changes are
- * refused on every account, not only the signed-in one.
+ * While anyone is impersonating, password and email changes are refused
+ * on every account, not only the signed-in one. That includes a tenant
+ * admin signed in as one of their users.
  *
  * This is stricter than the brief's wording on purpose. An impersonated
  * admin could otherwise set a password or email on someone else and take

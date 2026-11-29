@@ -14,9 +14,8 @@ use Throwable;
 /**
  * Ends an impersonation whose session record is older than
  * config('impersonation.max_minutes'). A normal tenant session has no
- * record and is left alone. The redirect goes to the central tenant page,
- * which EndImpersonation does with Inertia::location because this request
- * is still on the tenant host.
+ * record and is left alone. A central impersonation is sent to the central
+ * tenant page. A tenant impersonation logs the original admin back in.
  *
  * A missing or unreadable started_at is treated as over the limit so a
  * tampered session cannot last forever.
