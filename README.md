@@ -63,7 +63,7 @@ Tenant users keep contacts with a phone, a company, notes, and tags. A contact i
 
 - PHP 8.4 and Composer
 - Node.js 22 or later, and npm (CI uses Node 22)
-- MySQL 8, reachable as in `.env.example` (`127.0.0.1:3306`, user `root`, empty password). CI uses MySQL 8.0
+- MySQL on `127.0.0.1:3306`, user `root`, empty password, as in `.env.example`. CI uses the `mysql:8.0` image
 - Redis on `127.0.0.1:6379`
 - Laravel Herd, or any web server whose document root is `public/` and whose DNS answers `platform.test` and `*.platform.test`
 
@@ -98,6 +98,8 @@ Run the queue worker in its own terminal. The import job allows one try and 300 
 ```bash
 php artisan queue:work redis --timeout=300 --tries=1
 ```
+
+That worker uses Redis database 0, which is the queue database in `.env.example`. Two checkouts pointed at the same Redis will take each other's jobs.
 
 `composer run dev` starts four processes together: `php artisan serve` on port 8000, `php artisan queue:listen redis --timeout=300 --tries=1`, Laravel Pail, and `npm run dev`. Use that when nothing else is serving the app. With Herd, the site is already on `platform.test`, so run the queue worker above and `npm run dev` instead. `php artisan serve` would be a second server, and the hosts below would not be it.
 
