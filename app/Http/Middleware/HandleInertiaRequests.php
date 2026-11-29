@@ -2,6 +2,8 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\CentralAdmin;
+use App\Models\ImpersonationLog;
 use App\Models\User;
 use App\Support\Branding\TenantBrandingResolver;
 use App\Support\Impersonation;
@@ -104,22 +106,36 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
-     * A central session on a tenant host has no tenant user, so this stays
-     * false and the Users link is not built. The suspended page is rendered
-     * before the session starts, and this closure must not touch it.
+     * A central session on a tenant host has no tenant user, so users stays
+     * false and the Users link is not built. The audit log is a central
+     * page, so auditLog stays false on a tenant host. The suspended page is
+     * rendered before the session starts, and this closure must not touch it.
      *
-     * @return array{users: bool}
+     * @return array{users: bool, auditLog: bool}
      */
     private function sharedAbilities(Request $request): array
     {
-        if (! tenancy()->initialized || ! $request->hasSession()) {
-            return ['users' => false];
+        if (! $request->hasSession()) {
+            return [
+                'users' => false,
+                'auditLog' => false,
+            ];
+        }
+
+        if (! tenancy()->initialized) {
+            $admin = $request->user('central');
+
+            return [
+                'users' => false,
+                'auditLog' => $admin instanceof CentralAdmin && $admin->can('viewAny', ImpersonationLog::class),
+            ];
         }
 
         $user = $request->user('tenant');
 
         return [
             'users' => $user instanceof User && $user->can('viewAny', User::class),
+            'auditLog' => false,
         ];
     }
 

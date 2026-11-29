@@ -8,6 +8,7 @@ import { useState } from 'react';
 export default function CentralLayout({ header, children }) {
     const { auth, flash } = usePage().props;
     const user = auth.user;
+    const auditLog = Boolean(auth.abilities?.auditLog);
 
     const [showingNavigationDropdown, setShowingNavigationDropdown] =
         useState(false);
@@ -37,6 +38,16 @@ export default function CentralLayout({ header, children }) {
                                 >
                                     Tenants
                                 </NavLink>
+                                {auditLog && (
+                                    <NavLink
+                                        href={route('central.impersonations.index')}
+                                        active={route().current(
+                                            'central.impersonations.index',
+                                        )}
+                                    >
+                                        Audit log
+                                    </NavLink>
+                                )}
                             </div>
                         </div>
 
@@ -142,6 +153,16 @@ export default function CentralLayout({ header, children }) {
                         >
                             Tenants
                         </ResponsiveNavLink>
+                        {auditLog && (
+                            <ResponsiveNavLink
+                                href={route('central.impersonations.index')}
+                                active={route().current(
+                                    'central.impersonations.index',
+                                )}
+                            >
+                                Audit log
+                            </ResponsiveNavLink>
+                        )}
                     </div>
 
                     <div className="border-t border-gray-200 pb-1 pt-4">
