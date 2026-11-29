@@ -181,15 +181,51 @@ function SidebarLink({ link, currentUrl }) {
     );
 }
 
+const roleLabels = {
+    admin: 'Admin',
+    user: 'User',
+};
+
+function ImpersonationBanner({ impersonation }) {
+    const role = roleLabels[impersonation.role] ?? impersonation.role;
+
+    return (
+        <div className="bg-amber-400 text-stone-950">
+            <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
+                <div>
+                    <p className="text-sm font-semibold">You are impersonating {impersonation.name}</p>
+                    <p className="text-xs text-stone-800">
+                        {role}
+                        {impersonation.impersonator ? ` · started by ${impersonation.impersonator}` : ''}
+                    </p>
+                </div>
+                <Link
+                    href={route('tenant.impersonation.stop')}
+                    method="post"
+                    as="button"
+                    className="shrink-0 rounded-md bg-stone-950 px-3 py-1.5 text-xs font-semibold uppercase tracking-widest text-amber-50 hover:bg-stone-800 focus:outline-none focus:ring-2 focus:ring-stone-950"
+                >
+                    Stop
+                </Link>
+            </div>
+        </div>
+    );
+}
+
 export default function TenantLayout({ children }) {
     const page = usePage();
-    const { auth, branding, flash } = page.props;
+    const { auth, branding, flash, impersonation } = page.props;
     const pageUrl = page.url ?? '';
     const links = branding?.sidebar_links ?? [];
 
     return (
-        <div className="min-h-screen bg-gray-100 md:flex">
-            <aside className="flex w-full flex-col border-b border-gray-200 bg-white md:min-h-screen md:w-64 md:border-b-0 md:border-r">
+        <div className="min-h-screen bg-gray-100">
+            {/* In normal flow, above the sidebar, so its height is reserved
+                and it cannot cover the page. Colours are fixed amber and
+                stone: tenant branding must not restyle this warning. */}
+            {impersonation && <ImpersonationBanner impersonation={impersonation} />}
+            <div className="md:flex">
+            <aside className="flex w-full flex-col border-b border-gray-200 bg-white md:min-h-screen md:w-64 md:shrink-0 md:border-b-0 md:border-r">
                 <div className="px-4 py-5">
                     <BrandMark branding={branding} href={route('tenant.dashboard')} />
                 </div>
@@ -235,6 +271,7 @@ export default function TenantLayout({ children }) {
                     {children}
                 </main>
                 <TenantFooter branding={branding} />
+            </div>
             </div>
         </div>
     );

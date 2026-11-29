@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\User;
 use App\Support\Branding\TenantBrandingResolver;
+use App\Support\Impersonation;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Middleware;
@@ -48,6 +49,33 @@ class HandleInertiaRequests extends Middleware
             ],
             'flash' => fn () => $this->sharedFlash($request),
             'branding' => fn () => $this->sharedBranding(),
+            // A closure, evaluated when the response is built. share() itself
+            // runs before the session starts. Inertia::lazy() would omit this
+            // on the first visit, and the banner would be missing.
+            'impersonation' => fn () => $this->sharedImpersonation($request),
+        ];
+    }
+
+    /**
+     * Null when nobody is impersonating. The banner reads the target's
+     * name and role from the signed-in tenant user, and the impersonator's
+     * name from the session record.
+     *
+     * @return array{name: string|null, role: mixed, impersonator: string|null}|null
+     */
+    private function sharedImpersonation(Request $request): ?array
+    {
+        if (! tenancy()->initialized || ! Impersonation::active()) {
+            return null;
+        }
+
+        $user = $request->user('tenant');
+        $role = $user?->role;
+
+        return [
+            'name' => $user?->name,
+            'role' => $role instanceof \BackedEnum ? $role->value : $role,
+            'impersonator' => Impersonation::current()['impersonator_name'] ?? null,
         ];
     }
 
