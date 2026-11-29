@@ -7,10 +7,14 @@ use Illuminate\Database\Seeder;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Seed the application's database.
+     * Local demo: central admins, then two branded tenants.
+     * The password on every demo account is "password".
      */
     public function run(): void
     {
-        $this->call(CentralAdminSeeder::class);
+        $this->call([
+            CentralAdminSeeder::class,
+            DemoTenantsSeeder::class,
+        ]);
     }
 }
