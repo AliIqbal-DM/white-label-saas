@@ -24,9 +24,11 @@ class EnsureTenantIsActive
         $tenant->refresh();
 
         if ($tenant->isSuspended()) {
-            return Inertia::render('Tenant/Suspended', [
-                'appName' => config('app.name'),
-            ])->toResponse($request)->setStatusCode(403);
+            // Shared branding is already registered. The closure runs in
+            // toResponse(), after tenancy is initialized and before the session.
+            return Inertia::render('Tenant/Suspended')
+                ->toResponse($request)
+                ->setStatusCode(403);
         }
 
         return $next($request);

@@ -2,8 +2,12 @@
 
 namespace App\Models;
 
+use App\Enums\LinkType;
 use App\Enums\TenantStatus;
+use App\Support\Branding\BrandingCache;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Stancl\Tenancy\Contracts\TenantWithDatabase;
 use Stancl\Tenancy\Database\Concerns\HasDatabase;
@@ -49,6 +53,17 @@ class Tenant extends BaseTenant implements TenantWithDatabase
         ];
     }
 
+    protected static function booted(): void
+    {
+        // The cached app name falls back to this column when no branding
+        // row sets one. A rename has to drop that entry or the old name sticks.
+        static::updated(function (Tenant $tenant) {
+            if ($tenant->wasChanged('name')) {
+                app(BrandingCache::class)->forget($tenant);
+            }
+        });
+    }
+
     public function isActive(): bool
     {
         return $this->status === TenantStatus::Active;
@@ -57,6 +72,26 @@ class Tenant extends BaseTenant implements TenantWithDatabase
     public function isSuspended(): bool
     {
         return $this->status === TenantStatus::Suspended;
+    }
+
+    public function branding(): HasOne
+    {
+        return $this->hasOne(TenantBranding::class);
+    }
+
+    public function links(): HasMany
+    {
+        return $this->hasMany(TenantLink::class)->orderBy('sort_order');
+    }
+
+    public function sidebarLinks(): HasMany
+    {
+        return $this->links()->where('type', LinkType::Sidebar->value);
+    }
+
+    public function footerLinks(): HasMany
+    {
+        return $this->links()->where('type', LinkType::Footer->value);
     }
 
     protected function primaryDomain(): Attribute

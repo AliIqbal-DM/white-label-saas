@@ -47,6 +47,17 @@ return [
             'report' => false,
         ],
 
+        // Captured when this file loads, so a later tenant storage_path()
+        // cannot move it. Kept off tenancy.filesystem.disks for the same
+        // reason: that list is re-rooted into the tenant directory, and
+        // these files are written from the central admin.
+        'branding' => [
+            'driver' => 'local',
+            'root' => storage_path('app/branding'),
+            'throw' => false,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

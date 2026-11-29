@@ -10,7 +10,7 @@ import CentralLayout from '@/Layouts/CentralLayout';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
-export default function Show({ tenant, abilities }) {
+export default function Show({ tenant, abilities, brandingUrl }) {
     const { errors } = usePage().props;
     const [confirmingDelete, setConfirmingDelete] = useState(
         Boolean(errors.name),
@@ -113,6 +113,20 @@ export default function Show({ tenant, abilities }) {
 
             <div className="py-12">
                 <div className="mx-auto max-w-7xl space-y-6 sm:px-6 lg:px-8">
+                    <nav className="flex gap-6 border-b border-gray-200">
+                        <span className="border-b-2 border-indigo-500 px-1 pb-3 text-sm font-medium text-gray-900">
+                            Overview
+                        </span>
+                        {brandingUrl && (
+                            <Link
+                                href={brandingUrl}
+                                className="px-1 pb-3 text-sm font-medium text-gray-500 hover:text-gray-800"
+                            >
+                                Branding
+                            </Link>
+                        )}
+                    </nav>
+
                     <section className="overflow-hidden bg-white shadow-sm sm:rounded-lg">
                         <dl className="divide-y divide-gray-200">
                             <Detail label="Name" value={tenant.name} />

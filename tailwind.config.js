@@ -15,6 +15,13 @@ export default {
             fontFamily: {
                 sans: ['Figtree', ...defaultTheme.fontFamily.sans],
             },
+            // Set on tenant pages from the root style block. Central pages
+            // leave the variables unset and keep their own classes.
+            colors: {
+                brand: 'var(--brand)',
+                accent: 'var(--accent)',
+                'brand-contrast': 'var(--brand-contrast)',
+            },
         },
     },
 

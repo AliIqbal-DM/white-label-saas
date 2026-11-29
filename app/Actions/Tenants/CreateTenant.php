@@ -2,9 +2,11 @@
 
 namespace App\Actions\Tenants;
 
+use App\Actions\Branding\SaveBranding;
 use App\Enums\TenantRole;
 use App\Enums\TenantStatus;
 use App\Exceptions\TenantProvisioningException;
+use App\Http\Requests\Central\SaveBrandingRequest;
 use App\Http\Requests\Central\TenantWizardRules;
 use App\Models\Domain;
 use App\Models\Tenant;
@@ -26,14 +28,16 @@ class CreateTenant
     /**
      * @param  list<array{domain: string, is_primary: bool}>  $domains
      * @param  array{name: string, email: string, password: string}  $admin
+     * @param  array{app_name?: string, primary_color?: string, accent_color?: string, support_email?: string|null}|null  $branding
      */
-    public function __invoke(string $name, array $domains, array $admin): Tenant
+    public function __invoke(string $name, array $domains, array $admin, ?array $branding = null): Tenant
     {
         $name = trim($name);
         $domains = $this->normalizeDomains($domains);
         $id = Str::slug($name, '_');
+        $branding = $branding === null ? null : SaveBrandingRequest::normalize($branding);
 
-        $this->validate($name, $domains, $admin);
+        $this->validate($name, $domains, $admin, $branding);
 
         // CREATE DATABASE commits immediately in MySQL, so a transaction
         // cannot undo a half-built tenant. If a later step fails, delete
@@ -57,6 +61,12 @@ class CreateTenant
                     'role' => TenantRole::Admin,
                 ]);
             });
+
+            if ($branding !== null) {
+                // run() has already ended the tenant context. SaveBranding
+                // writes the central branding row with the shared rules.
+                app(SaveBranding::class)($tenant, $branding);
+            }
         } catch (Throwable $exception) {
             $this->deleteFailedTenant($id);
 
@@ -100,25 +110,33 @@ class CreateTenant
      *
      * @param  list<array{domain: string, is_primary: bool}>  $domains
      * @param  array{name?: string, email?: string, password?: string}  $admin
+     * @param  array<string, mixed>|null  $branding
      */
-    private function validate(string $name, array $domains, array $admin): void
+    private function validate(string $name, array $domains, array $admin, ?array $branding): void
     {
-        Validator::make(
-            [
-                'name' => $name,
-                'domains' => $domains,
-                'admin' => $admin,
-            ],
-            [
-                'name' => TenantWizardRules::nameRules(),
-                'domains' => TenantWizardRules::domainListRules(),
-                'domains.*.domain' => TenantWizardRules::hostnameRules(),
-                'domains.*.is_primary' => ['required', 'boolean'],
-                ...TenantWizardRules::adminRules(false),
-            ],
-            [],
-            TenantWizardRules::attributes(),
-        )->validate();
+        $input = [
+            'name' => $name,
+            'domains' => $domains,
+            'admin' => $admin,
+        ];
+        $rules = [
+            'name' => TenantWizardRules::nameRules(),
+            'domains' => TenantWizardRules::domainListRules(),
+            'domains.*.domain' => TenantWizardRules::hostnameRules(),
+            'domains.*.is_primary' => ['required', 'boolean'],
+            ...TenantWizardRules::adminRules(false),
+        ];
+
+        if ($branding !== null) {
+            $input['branding'] = $branding;
+            $rules = [
+                ...$rules,
+                'branding' => ['required', 'array'],
+                ...SaveBrandingRequest::prefixedRules('branding'),
+            ];
+        }
+
+        Validator::make($input, $rules, [], TenantWizardRules::attributes())->validate();
     }
 
     private function deleteFailedTenant(string $id): void

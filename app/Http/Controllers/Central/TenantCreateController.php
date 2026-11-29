@@ -25,6 +25,10 @@ class TenantCreateController extends Controller
         return Inertia::render('Central/Tenants/Create', [
             'steps' => TenantWizardRules::steps(),
             'centralDomain' => TenantWizardRules::centralDomain(),
+            'defaults' => [
+                'primary_color' => config('branding.defaults.primary_color'),
+                'accent_color' => config('branding.defaults.accent_color'),
+            ],
             // A failed final submit can hand the draft back, without the password.
             'draft' => $request->session()->get('draft'),
             'resumeStep' => $request->session()->get('wizard_step'),
@@ -60,6 +64,7 @@ class TenantCreateController extends Controller
                     'email' => $admin['email'],
                     'password' => $admin['password'],
                 ],
+                $request->validated('branding'),
             );
         } catch (ValidationException $exception) {
             return $this->backToWizard(
@@ -91,6 +96,7 @@ class TenantCreateController extends Controller
             ->with('draft', [
                 'name' => $request->validated('name'),
                 'domains' => $request->validated('domains'),
+                'branding' => $request->validated('branding'),
                 'admin' => $admin,
             ]);
 

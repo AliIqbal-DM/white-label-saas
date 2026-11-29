@@ -68,6 +68,7 @@ class StoreTenantRequest extends FormRequest
         $this->session()->flash('draft', [
             'name' => $input['name'] ?? null,
             'domains' => $input['domains'] ?? null,
+            'branding' => $input['branding'] ?? null,
             'admin' => is_array($admin) ? $admin : [],
         ]);
 

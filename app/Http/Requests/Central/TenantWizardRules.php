@@ -13,8 +13,8 @@ use Illuminate\Validation\Rule;
  * One set of rules for the creation wizard. The step check and the final
  * request both call these methods, so a rule is not written twice.
  *
- * The step list is the place to insert a later step. Branding belongs
- * between domains and the first admin.
+ * Branding sits between domains and the first admin. Its rules are the
+ * branding form request's rules, nested under branding.
  */
 class TenantWizardRules
 {
@@ -26,6 +26,7 @@ class TenantWizardRules
         return [
             ['key' => 'details', 'label' => 'Details'],
             ['key' => 'domains', 'label' => 'Domains'],
+            ['key' => 'branding', 'label' => 'Branding'],
             ['key' => 'admin', 'label' => 'First admin'],
             ['key' => 'review', 'label' => 'Review'],
         ];
@@ -38,7 +39,7 @@ class TenantWizardRules
      */
     public static function validatable(): array
     {
-        return ['details', 'domains', 'admin'];
+        return ['details', 'domains', 'branding', 'admin'];
     }
 
     public static function centralDomain(): string
@@ -99,6 +100,10 @@ class TenantWizardRules
                 'domains.*.domain' => self::hostnameRules(),
                 'domains.*.is_primary' => ['required', 'boolean'],
             ],
+            'branding' => [
+                'branding' => ['required', 'array'],
+                ...SaveBrandingRequest::prefixedRules('branding'),
+            ],
             'admin' => self::adminRules(),
             default => [],
         };
@@ -112,6 +117,7 @@ class TenantWizardRules
         return [
             ...self::rulesFor('details'),
             ...self::rulesFor('domains'),
+            ...self::rulesFor('branding'),
             ...self::rulesFor('admin'),
         ];
     }
@@ -125,6 +131,10 @@ class TenantWizardRules
             'name' => 'name',
             'domains.*.label' => 'label',
             'domains.*.domain' => 'domain',
+            'branding.app_name' => 'app name',
+            'branding.primary_color' => 'primary colour',
+            'branding.accent_color' => 'accent colour',
+            'branding.support_email' => 'support email',
             'admin.name' => 'name',
             'admin.email' => 'email',
             'admin.password' => 'password',
@@ -146,6 +156,10 @@ class TenantWizardRules
 
         if (isset($input['admin']) && is_array($input['admin']) && array_key_exists('name', $input['admin'])) {
             $input['admin']['name'] = trim((string) $input['admin']['name']);
+        }
+
+        if (isset($input['branding']) && is_array($input['branding'])) {
+            $input['branding'] = SaveBrandingRequest::normalize($input['branding']);
         }
 
         if (! isset($input['domains']) || ! is_array($input['domains'])) {
@@ -206,7 +220,7 @@ class TenantWizardRules
      */
     public static function firstInvalidStep(array $keys): string
     {
-        foreach (['name' => 'details', 'domains' => 'domains', 'admin' => 'admin'] as $prefix => $step) {
+        foreach (['name' => 'details', 'domains' => 'domains', 'branding' => 'branding', 'admin' => 'admin'] as $prefix => $step) {
             foreach ($keys as $key) {
                 if ($key === $prefix || str_starts_with($key, $prefix.'.')) {
                     return $step;

@@ -70,8 +70,9 @@ class CreateTenantWizardTest extends TenantTestCase
                 ->where('centralDomain', 'platform.test')
                 ->where('steps.0.key', 'details')
                 ->where('steps.1.key', 'domains')
-                ->where('steps.2.key', 'admin')
-                ->where('steps.3.key', 'review'));
+                ->where('steps.2.key', 'branding')
+                ->where('steps.3.key', 'admin')
+                ->where('steps.4.key', 'review'));
     }
 
     public function test_details_are_accepted_when_the_name_can_become_a_tenant_id(): void
@@ -352,6 +353,10 @@ class CreateTenantWizardTest extends TenantTestCase
 
         $this->assertNotNull($tenant);
         $this->assertSame('Acme Corp', $tenant->name);
+        $this->assertSame('Acme Desk', $tenant->branding->app_name);
+        $this->assertSame('#112233', $tenant->branding->primary_color);
+        $this->assertSame('#ABCDEF', $tenant->branding->accent_color);
+        $this->assertSame('help@acme.test', $tenant->branding->support_email);
         $this->assertSame('acme.platform.test', $tenant->primaryDomain->domain);
         $this->assertTrue($tenant->primaryDomain->is_primary);
         $this->assertFalse($tenant->domains->firstWhere('domain', 'acme.example.com')->is_primary);
@@ -424,10 +429,26 @@ class CreateTenantWizardTest extends TenantTestCase
     {
         $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
             ->postJson(route('central.tenants.create.validate'), [
-                'step' => 'branding',
+                'step' => 'billing',
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('step');
+    }
+
+    public function test_the_branding_step_rejects_a_bad_colour(): void
+    {
+        $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
+            ->postJson(route('central.tenants.create.validate'), [
+                'step' => 'branding',
+                'branding' => [
+                    'app_name' => 'Acme Desk',
+                    'primary_color' => 'blue',
+                    'accent_color' => '#F59E0B',
+                    'support_email' => '',
+                ],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['branding.primary_color']);
     }
 
     /**
@@ -446,6 +467,12 @@ class CreateTenantWizardTest extends TenantTestCase
                 'email' => 'ada@acme.test',
                 'password' => $password,
                 'password_confirmation' => $password,
+            ],
+            'branding' => [
+                'app_name' => 'Acme Desk',
+                'primary_color' => '#112233',
+                'accent_color' => '#abcdef',
+                'support_email' => 'help@acme.test',
             ],
         ];
     }

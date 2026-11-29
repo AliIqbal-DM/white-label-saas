@@ -65,9 +65,16 @@ class TenantController extends Controller
 
         $tenant->load('domains');
 
+        $admin = $request->user('central');
+
         return Inertia::render('Central/Tenants/Show', [
             'tenant' => $this->details($tenant),
-            'abilities' => $this->abilities($request->user('central'), $tenant),
+            'abilities' => $this->abilities($admin, $tenant),
+            // Support can view the tenant. The branding screen uses update,
+            // so the tab is omitted unless this admin may change the tenant.
+            'brandingUrl' => $admin->can('update', $tenant)
+                ? route('central.tenants.branding.edit', $tenant)
+                : null,
         ]);
     }
 
