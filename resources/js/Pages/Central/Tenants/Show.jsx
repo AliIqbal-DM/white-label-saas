@@ -14,6 +14,7 @@ export default function Show({
     tenant,
     abilities,
     brandingUrl,
+    auditUrl = null,
     users = [],
     userSearch = '',
 }) {
@@ -86,6 +87,15 @@ export default function Show({
                     </h2>
 
                     <div className="flex items-center gap-3">
+                        {auditUrl && (
+                            <Link
+                                href={auditUrl}
+                                className="text-sm font-medium text-gray-700 hover:text-gray-900"
+                            >
+                                Impersonation history
+                            </Link>
+                        )}
+
                         {abilities.update && (
                             <Link
                                 href={route('central.tenants.edit', tenant.id)}
