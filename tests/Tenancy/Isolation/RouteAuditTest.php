@@ -131,12 +131,10 @@ class RouteAuditTest extends TenantTestCase
             'GET * branding/logo',
             'GET * branding/favicon',
             'POST * impersonation/stop',
-            // Framework. /up is the health check. Sanctum's cookie route is
-            // public. storage/{path} refuses a request without a valid
-            // signature. tenancy/assets is Stancl's public asset route and
-            // still initializes tenancy.
+            // Framework. /up is the health check. storage/{path} refuses a
+            // request without a valid signature. tenancy/assets is Stancl's
+            // public asset route and still initializes tenancy.
             'GET * up',
-            'GET * sanctum/csrf-cookie',
             'GET * storage/{path}',
             'GET * tenancy/assets/{path?}',
         ];
