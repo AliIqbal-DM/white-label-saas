@@ -3,6 +3,7 @@
 namespace Tests\Tenancy;
 
 use App\Enums\CentralRole;
+use App\Enums\TenantRole;
 use App\Models\CentralAdmin;
 use App\Models\User;
 use App\Policies\UserPolicy;
@@ -48,6 +49,37 @@ class UserPolicyTest extends TenantTestCase
             $this->assertFalse($memberGate->allows('delete', $member));
             $this->assertFalse($memberGate->allows('resetPassword', $member));
             $this->assertFalse($memberGate->allows('resetPassword', $other));
+        });
+    }
+
+    public function test_an_admin_outranks_a_user_and_not_another_admin(): void
+    {
+        $this->assertSame(1, TenantRole::User->rank());
+        $this->assertSame(2, TenantRole::Admin->rank());
+        $this->assertTrue(TenantRole::Admin->outranks(TenantRole::User));
+        $this->assertFalse(TenantRole::Admin->outranks(TenantRole::Admin));
+        $this->assertFalse(TenantRole::User->outranks(TenantRole::User));
+        $this->assertFalse(TenantRole::User->outranks(TenantRole::Admin));
+    }
+
+    public function test_only_an_admin_can_impersonate_a_user(): void
+    {
+        $tenant = $this->createTenant('acme', 'acme.platform.test');
+
+        $tenant->run(function () {
+            $admin = User::query()->first();
+            $otherAdmin = User::factory()->admin()->create();
+            $member = User::factory()->user()->create();
+
+            $adminGate = Gate::forUser($admin);
+            $memberGate = Gate::forUser($member);
+
+            $this->assertTrue($adminGate->allows('impersonate', $member));
+            $this->assertFalse($adminGate->allows('impersonate', $otherAdmin));
+            $this->assertFalse($adminGate->allows('impersonate', $admin));
+            $this->assertFalse($memberGate->allows('impersonate', $member));
+            $this->assertFalse($memberGate->allows('impersonate', $admin));
+            $this->assertFalse($memberGate->allows('impersonate', $otherAdmin));
         });
     }
 
