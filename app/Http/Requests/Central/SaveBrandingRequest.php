@@ -21,6 +21,16 @@ class SaveBrandingRequest extends FormRequest
      */
     public function rules(): array
     {
+        return self::fieldRules();
+    }
+
+    /**
+     * Shared with the creation wizard and CreateTenant.
+     *
+     * @return array<string, mixed>
+     */
+    public static function fieldRules(): array
+    {
         return [
             'app_name' => ['required', 'string', 'max:60'],
             'primary_color' => ['required', 'string', new HexColor],
@@ -29,26 +39,49 @@ class SaveBrandingRequest extends FormRequest
         ];
     }
 
-    protected function prepareForValidation(): void
+    /**
+     * The same fields under a prefix, so the wizard can nest them.
+     *
+     * @return array<string, mixed>
+     */
+    public static function prefixedRules(string $prefix): array
     {
-        $merge = [];
+        $rules = [];
 
+        foreach (self::fieldRules() as $field => $rule) {
+            $rules[$prefix.'.'.$field] = $rule;
+        }
+
+        return $rules;
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    public static function normalize(array $input): array
+    {
         foreach (['app_name', 'primary_color', 'accent_color', 'support_email'] as $field) {
-            if ($this->has($field) && is_string($this->input($field))) {
-                $merge[$field] = trim($this->input($field));
+            if (array_key_exists($field, $input) && is_string($input[$field])) {
+                $input[$field] = trim($input[$field]);
             }
         }
 
         foreach (['primary_color', 'accent_color'] as $field) {
-            if (isset($merge[$field])) {
-                $merge[$field] = HexColor::normalize($merge[$field]);
+            if (isset($input[$field]) && is_string($input[$field])) {
+                $input[$field] = HexColor::normalize($input[$field]);
             }
         }
 
-        if (array_key_exists('support_email', $merge) && $merge['support_email'] === '') {
-            $merge['support_email'] = null;
+        if (array_key_exists('support_email', $input) && $input['support_email'] === '') {
+            $input['support_email'] = null;
         }
 
-        $this->merge($merge);
+        return $input;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->merge(self::normalize($this->all()));
     }
 }

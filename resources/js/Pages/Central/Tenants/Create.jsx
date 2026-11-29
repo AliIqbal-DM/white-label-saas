@@ -43,6 +43,7 @@ function firstInvalidStep(keys) {
     const order = [
         ['name', 'details'],
         ['domains', 'domains'],
+        ['branding', 'branding'],
         ['admin', 'admin'],
     ];
 
@@ -74,7 +75,7 @@ function initialDomains(draft) {
     return rows;
 }
 
-export default function Create({ steps, centralDomain, draft, resumeStep }) {
+export default function Create({ steps, centralDomain, draft, resumeStep, defaults }) {
     const page = usePage();
     const startingStep = steps.some((step) => step.key === resumeStep)
         ? resumeStep
@@ -83,6 +84,12 @@ export default function Create({ steps, centralDomain, draft, resumeStep }) {
     const [stepKey, setStepKey] = useState(startingStep);
     const [name, setName] = useState(draft?.name ?? '');
     const [domains, setDomains] = useState(() => initialDomains(draft));
+    const [branding, setBranding] = useState({
+        app_name: draft?.branding?.app_name ?? '',
+        primary_color: draft?.branding?.primary_color ?? defaults.primary_color,
+        accent_color: draft?.branding?.accent_color ?? defaults.accent_color,
+        support_email: draft?.branding?.support_email ?? '',
+    });
     const [admin, setAdmin] = useState({
         name: draft?.admin?.name ?? '',
         email: draft?.admin?.email ?? '',
@@ -106,11 +113,15 @@ export default function Create({ steps, centralDomain, draft, resumeStep }) {
             return { step: 'domains', domains };
         }
 
+        if (key === 'branding') {
+            return { step: 'branding', branding };
+        }
+
         if (key === 'admin') {
             return { step: 'admin', admin };
         }
 
-        return { name, domains, admin };
+        return { name, domains, branding, admin };
     }
 
     function applySuggestion() {
@@ -145,6 +156,10 @@ export default function Create({ steps, centralDomain, draft, resumeStep }) {
 
             if (step.key === 'details') {
                 applySuggestion();
+            }
+
+            if (step.key === 'domains' && branding.app_name.trim() === '') {
+                setBranding((current) => ({ ...current, app_name: name.trim() }));
             }
 
             const following = steps[index + 1];
@@ -222,7 +237,7 @@ export default function Create({ steps, centralDomain, draft, resumeStep }) {
         });
     }
 
-    // The server sends the step list. A later branding step needs one panel here.
+    // The server sends the step list. Each step key has a panel here.
     const panels = {
         details: (
             <Details
@@ -243,6 +258,13 @@ export default function Create({ steps, centralDomain, draft, resumeStep }) {
                 removeDomain={removeDomain}
             />
         ),
+        branding: (
+            <Branding
+                branding={branding}
+                setBranding={setBranding}
+                errors={errors}
+            />
+        ),
         admin: (
             <Admin
                 admin={admin}
@@ -254,6 +276,7 @@ export default function Create({ steps, centralDomain, draft, resumeStep }) {
             <Review
                 name={name}
                 domains={domains}
+                branding={branding}
                 admin={admin}
                 centralDomain={centralDomain}
                 passwordMissing={admin.password === ''}
@@ -471,6 +494,96 @@ function Domains({
     );
 }
 
+function Branding({ branding, setBranding, errors }) {
+    function update(field, value) {
+        setBranding({ ...branding, [field]: value });
+    }
+
+    return (
+        <div className="space-y-6">
+            <div>
+                <InputLabel htmlFor="app-name" value="App name" />
+
+                <TextInput
+                    id="app-name"
+                    value={branding.app_name}
+                    onChange={(event) => update('app_name', event.target.value)}
+                    className="mt-1 block w-full"
+                    isFocused
+                    required
+                />
+
+                <p className="mt-1 text-sm text-gray-500">
+                    Shown in the tenant app. It starts as the tenant name.
+                </p>
+
+                <InputError message={errors['branding.app_name']} className="mt-2" />
+            </div>
+
+            <ColourField
+                id="primary-color"
+                label="Primary colour"
+                value={branding.primary_color}
+                onChange={(value) => update('primary_color', value)}
+                error={errors['branding.primary_color']}
+            />
+
+            <ColourField
+                id="accent-color"
+                label="Accent colour"
+                value={branding.accent_color}
+                onChange={(value) => update('accent_color', value)}
+                error={errors['branding.accent_color']}
+            />
+
+            <div>
+                <InputLabel htmlFor="support-email" value="Support email" />
+
+                <TextInput
+                    id="support-email"
+                    type="email"
+                    value={branding.support_email ?? ''}
+                    onChange={(event) => update('support_email', event.target.value)}
+                    className="mt-1 block w-full"
+                />
+
+                <InputError message={errors['branding.support_email']} className="mt-2" />
+            </div>
+        </div>
+    );
+}
+
+function ColourField({ id, label, value, onChange, error }) {
+    const picker = /^#[0-9A-Fa-f]{6}$/.test(value) ? value : '#000000';
+
+    return (
+        <div>
+            <InputLabel htmlFor={id} value={label} />
+
+            <div className="mt-1 flex items-center gap-3">
+                <input
+                    id={`${id}-picker`}
+                    type="color"
+                    value={picker}
+                    onChange={(event) => onChange(event.target.value.toUpperCase())}
+                    aria-label={`${label} picker`}
+                    className="h-10 w-14 cursor-pointer rounded border border-gray-300 bg-white p-1"
+                />
+
+                <TextInput
+                    id={id}
+                    value={value}
+                    onChange={(event) => onChange(event.target.value)}
+                    className="block w-full"
+                    required
+                />
+            </div>
+
+            <InputError message={error} className="mt-2" />
+        </div>
+    );
+}
+
 function Admin({ admin, setAdmin, errors }) {
     function update(field, value) {
         setAdmin({ ...admin, [field]: value });
@@ -546,7 +659,7 @@ function Admin({ admin, setAdmin, errors }) {
     );
 }
 
-function Review({ name, domains, admin, centralDomain, passwordMissing, onEditPassword }) {
+function Review({ name, domains, branding, admin, centralDomain, passwordMissing, onEditPassword }) {
     return (
         <div className="space-y-4 text-sm text-gray-800">
             <div>
@@ -568,6 +681,26 @@ function Review({ name, domains, admin, centralDomain, passwordMissing, onEditPa
                         </li>
                     ))}
                 </ul>
+            </div>
+
+            <div>
+                <p className="text-gray-500">Branding</p>
+                <p>{branding.app_name}</p>
+                <p className="mt-1 flex items-center gap-2">
+                    <span
+                        className="inline-block h-4 w-4 rounded border border-gray-300"
+                        style={{ backgroundColor: branding.primary_color }}
+                    />
+                    Primary {branding.primary_color}
+                </p>
+                <p className="mt-1 flex items-center gap-2">
+                    <span
+                        className="inline-block h-4 w-4 rounded border border-gray-300"
+                        style={{ backgroundColor: branding.accent_color }}
+                    />
+                    Accent {branding.accent_color}
+                </p>
+                <p>{branding.support_email || 'No support email'}</p>
             </div>
 
             <div>
