@@ -21,3 +21,6 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+
+# Per-tenant storage folders created by stancl (storage/tenant{id})
+/storage/tenant*
