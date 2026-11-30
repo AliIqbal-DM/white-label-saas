@@ -1,3 +1,4 @@
+import CustomDomainDnsHint from '@/Components/CustomDomainDnsHint';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
@@ -75,7 +76,7 @@ function initialDomains(draft, label) {
     return rows;
 }
 
-export default function Create({ steps, centralDomain, draft, resumeStep, defaults }) {
+export default function Create({ steps, centralDomain, dnsTarget, draft, resumeStep, defaults }) {
     const page = usePage();
     const startingStep = steps.some((step) => step.key === resumeStep)
         ? resumeStep
@@ -313,6 +314,7 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
             <Domains
                 domains={domains}
                 centralDomain={centralDomain}
+                dnsTarget={dnsTarget}
                 errors={errors}
                 updateDomain={updateDomain}
                 setPrimary={setPrimary}
@@ -476,6 +478,7 @@ function Details({ name, id, onName, onId, nameError, idError }) {
 function Domains({
     domains,
     centralDomain,
+    dnsTarget,
     errors,
     updateDomain,
     setPrimary,
@@ -484,6 +487,10 @@ function Domains({
 }) {
     return (
         <div className="space-y-6">
+            <p className="text-sm text-gray-600">
+                The primary domain is used for the login URL and all links.
+            </p>
+
             {domains.map((row, index) => {
                 const shown = hostname(row, centralDomain);
 
@@ -555,6 +562,13 @@ function Domains({
                         <p className="text-sm text-gray-700">
                             {shown !== '' ? shown : 'The full hostname appears here.'}
                         </p>
+
+                        {row.type === 'custom' && (
+                            <CustomDomainDnsHint
+                                domain={shown}
+                                dnsTarget={dnsTarget}
+                            />
+                        )}
 
                         <InputError
                             message={errors[`domains.${index}.domain`]}

@@ -85,6 +85,7 @@ class TenantController extends Controller
                 : null,
             'users' => $this->users($tenant, $search),
             'userSearch' => $search,
+            'dnsTarget' => (string) config('tenancy.dns_target'),
         ]);
     }
 
@@ -169,7 +170,7 @@ class TenantController extends Controller
     }
 
     /**
-     * @return list<array{id: int, domain: string, is_primary: bool}>
+     * @return list<array{id: int, domain: string, is_primary: bool, is_subdomain: bool}>
      */
     private function domains(Tenant $tenant): array
     {
@@ -180,6 +181,7 @@ class TenantController extends Controller
                 'id' => $domain->id,
                 'domain' => $domain->domain,
                 'is_primary' => $domain->is_primary,
+                'is_subdomain' => $domain->isSubdomain(),
             ])
             ->all();
     }

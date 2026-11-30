@@ -25,6 +25,7 @@ class TenantCreateController extends Controller
         return Inertia::render('Central/Tenants/Create', [
             'steps' => TenantWizardRules::steps(),
             'centralDomain' => TenantWizardRules::centralDomain(),
+            'dnsTarget' => (string) config('tenancy.dns_target'),
             'defaults' => [
                 'primary_color' => config('branding.defaults.primary_color'),
                 'accent_color' => config('branding.defaults.accent_color'),

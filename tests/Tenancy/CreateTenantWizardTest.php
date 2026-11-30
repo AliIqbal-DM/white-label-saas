@@ -78,6 +78,17 @@ class CreateTenantWizardTest extends TenantTestCase
                 ->where('steps.4.key', 'review'));
     }
 
+    public function test_the_wizard_receives_the_configured_dns_target(): void
+    {
+        config(['tenancy.dns_target' => 'tenants.example.net']);
+
+        $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
+            ->get(route('central.tenants.create'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('dnsTarget', 'tenants.example.net'));
+    }
+
     public function test_the_earliest_failing_step_follows_the_wizard_order(): void
     {
         $this->assertSame(
