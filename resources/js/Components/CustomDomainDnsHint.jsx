@@ -5,7 +5,7 @@ export default function CustomDomainDnsHint({ domain, dnsTarget }) {
 
     return (
         <div className="text-sm text-gray-600">
-            <p>
+            <p className="break-all">
                 Add a CNAME record: {domain} → {dnsTarget}
             </p>
             <p className="mt-1">

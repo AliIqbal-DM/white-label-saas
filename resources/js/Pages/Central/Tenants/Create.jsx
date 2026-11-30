@@ -346,7 +346,7 @@ export default function Create({ steps, centralDomain, dnsTarget, draft, resumeS
                 centralDomain={centralDomain}
                 brandingSkipped={brandingSkipped}
                 passwordMissing={admin.password === ''}
-                onEditPassword={() => setStepKey('admin')}
+                onEdit={setStepKey}
             />
         ),
     };
@@ -362,15 +362,19 @@ export default function Create({ steps, centralDomain, dnsTarget, draft, resumeS
             <Head title="New tenant" />
 
             <div className="py-12">
-                <div className="mx-auto max-w-3xl space-y-6 sm:px-6 lg:px-8">
-                    <ol className="flex flex-wrap gap-x-6 gap-y-2 bg-white px-6 py-4 shadow-sm sm:rounded-lg">
+                <div className="mx-auto max-w-3xl space-y-6 px-4 sm:px-6 lg:px-8">
+                    <ol
+                        aria-label="Tenant creation progress"
+                        className="flex gap-x-6 overflow-x-auto bg-white px-4 py-4 shadow-sm sm:rounded-lg sm:px-6"
+                    >
                         {steps.map((item, itemIndex) => (
                             <li
                                 key={item.key}
                                 className={
-                                    item.key === step.key
-                                        ? 'text-sm font-semibold text-gray-900'
-                                        : 'text-sm text-gray-500'
+                                    'shrink-0 whitespace-nowrap text-sm ' +
+                                    (item.key === step.key
+                                        ? 'font-semibold text-gray-900'
+                                        : 'text-gray-600')
                                 }
                                 aria-current={item.key === step.key ? 'step' : undefined}
                             >
@@ -381,7 +385,7 @@ export default function Create({ steps, centralDomain, dnsTarget, draft, resumeS
 
                     <form
                         onSubmit={step.key === 'review' ? create : next}
-                        className="space-y-6 bg-white p-6 shadow-sm sm:rounded-lg"
+                        className="space-y-6 bg-white p-4 shadow-sm sm:rounded-lg sm:p-6"
                     >
                         {panels[step.key]}
 
@@ -537,6 +541,7 @@ function Domains({
                                 <InputError
                                     message={errors[`domains.${index}.label`]}
                                     className="mt-2"
+                                    role="alert"
                                 />
                             </div>
                         ) : (
@@ -559,7 +564,7 @@ function Domains({
                             </div>
                         )}
 
-                        <p className="text-sm text-gray-700">
+                        <p className="break-all text-sm text-gray-700">
                             {shown !== '' ? shown : 'The full hostname appears here.'}
                         </p>
 
@@ -573,9 +578,10 @@ function Domains({
                         <InputError
                             message={errors[`domains.${index}.domain`]}
                             className="mt-2"
+                            role="alert"
                         />
 
-                        <label className="flex items-center gap-2 text-sm text-gray-700">
+                        <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700">
                             <input
                                 type="radio"
                                 name="primary-domain"
@@ -597,7 +603,7 @@ function Domains({
                 );
             })}
 
-            <InputError message={errors.domains} className="mt-2" />
+            <InputError message={errors.domains} className="mt-2" role="alert" />
 
             <SecondaryButton type="button" onClick={addDomain}>
                 Add domain
@@ -629,7 +635,7 @@ function Branding({ branding, setBranding, errors }) {
                     Shown in the tenant app. It starts as the tenant name.
                 </p>
 
-                <InputError message={errors['branding.app_name']} className="mt-2" />
+                <InputError message={errors['branding.app_name']} className="mt-2" role="alert" />
             </div>
 
             <ColourField
@@ -659,7 +665,7 @@ function Branding({ branding, setBranding, errors }) {
                     className="mt-1 block w-full"
                 />
 
-                <InputError message={errors['branding.support_email']} className="mt-2" />
+                <InputError message={errors['branding.support_email']} className="mt-2" role="alert" />
             </div>
         </div>
     );
@@ -691,7 +697,7 @@ function ColourField({ id, label, value, onChange, error }) {
                 />
             </div>
 
-            <InputError message={error} className="mt-2" />
+            <InputError message={error} className="mt-2" role="alert" />
         </div>
     );
 }
@@ -715,7 +721,7 @@ function Admin({ admin, setAdmin, errors }) {
                     required
                 />
 
-                <InputError message={errors['admin.name']} className="mt-2" />
+                <InputError message={errors['admin.name']} className="mt-2" role="alert" />
             </div>
 
             <div>
@@ -730,7 +736,7 @@ function Admin({ admin, setAdmin, errors }) {
                     required
                 />
 
-                <InputError message={errors['admin.email']} className="mt-2" />
+                <InputError message={errors['admin.email']} className="mt-2" role="alert" />
             </div>
 
             <div>
@@ -746,7 +752,7 @@ function Admin({ admin, setAdmin, errors }) {
                     required
                 />
 
-                <InputError message={errors['admin.password']} className="mt-2" />
+                <InputError message={errors['admin.password']} className="mt-2" role="alert" />
             </div>
 
             <div>
@@ -771,24 +777,18 @@ function Admin({ admin, setAdmin, errors }) {
     );
 }
 
-function Review({ name, id, domains, branding, brandingSkipped, admin, centralDomain, passwordMissing, onEditPassword }) {
+function Review({ name, id, domains, branding, brandingSkipped, admin, centralDomain, passwordMissing, onEdit }) {
     return (
         <div className="space-y-4 text-sm text-gray-800">
-            <div>
-                <p className="text-gray-500">Tenant name</p>
+            <ReviewSection title="Details" onEdit={() => onEdit('details')}>
                 <p>{name}</p>
-            </div>
+                <p className="break-all">{id}</p>
+            </ReviewSection>
 
-            <div>
-                <p className="text-gray-500">Tenant ID</p>
-                <p>{id}</p>
-            </div>
-
-            <div>
-                <p className="text-gray-500">Domains</p>
-                <ul className="mt-1 space-y-1">
+            <ReviewSection title="Domains" onEdit={() => onEdit('domains')}>
+                <ul className="space-y-1">
                     {domains.map((row, index) => (
-                        <li key={index}>
+                        <li key={index} className="break-all">
                             {row.is_primary && (
                                 <span title="Primary" aria-label="Primary domain">
                                     ★{' '}
@@ -798,10 +798,27 @@ function Review({ name, id, domains, branding, brandingSkipped, admin, centralDo
                         </li>
                     ))}
                 </ul>
-            </div>
+            </ReviewSection>
 
-            <div>
-                <p className="text-gray-500">Branding</p>
+            <ReviewSection title="First admin" onEdit={() => onEdit('admin')}>
+                <p>{admin.name}</p>
+                <p className="break-all">{admin.email}</p>
+            </ReviewSection>
+
+            {passwordMissing && (
+                <div className="rounded-md bg-yellow-50 p-4 text-yellow-800" role="status">
+                    <p>The password was not kept. Enter it again before creating the tenant.</p>
+                    <button
+                        type="button"
+                        onClick={() => onEdit('admin')}
+                        className="mt-2 cursor-pointer text-sm font-medium text-yellow-900 underline transition-colors duration-200 hover:text-yellow-950"
+                    >
+                        Enter password
+                    </button>
+                </div>
+            )}
+
+            <ReviewSection title="Branding" onEdit={() => onEdit('branding')}>
                 {brandingSkipped ? (
                     <p>Defaults (can be edited later)</p>
                 ) : (
@@ -821,29 +838,28 @@ function Review({ name, id, domains, branding, brandingSkipped, admin, centralDo
                             />
                             Accent {branding.accent_color}
                         </p>
-                        <p>{branding.support_email || 'No support email'}</p>
+                        <p className="break-all">{branding.support_email || 'No support email'}</p>
                     </>
                 )}
-            </div>
-
-            <div>
-                <p className="text-gray-500">First admin</p>
-                <p>{admin.name}</p>
-                <p>{admin.email}</p>
-            </div>
-
-            {passwordMissing && (
-                <div className="rounded-md bg-yellow-50 p-4 text-yellow-800">
-                    <p>The password was not kept. Enter it again before creating the tenant.</p>
-                    <button
-                        type="button"
-                        onClick={onEditPassword}
-                        className="mt-2 text-sm font-medium text-yellow-900 underline"
-                    >
-                        Enter password
-                    </button>
-                </div>
-            )}
+            </ReviewSection>
         </div>
+    );
+}
+
+function ReviewSection({ title, onEdit, children }) {
+    return (
+        <section className="space-y-1 border-b border-gray-100 pb-4">
+            <div className="flex items-center justify-between gap-3">
+                <h3 className="font-medium text-gray-500">{title}</h3>
+                <button
+                    type="button"
+                    onClick={onEdit}
+                    className="cursor-pointer text-sm font-medium text-indigo-600 transition-colors duration-200 hover:text-indigo-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+                >
+                    Edit
+                </button>
+            </div>
+            {children}
+        </section>
     );
 }
