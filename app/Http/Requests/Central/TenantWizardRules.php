@@ -91,6 +91,25 @@ class TenantWizardRules
     }
 
     /**
+     * Branding is optional. Skipping the step sends no branding array, and
+     * the nested required rules stay quiet unless that array is present.
+     *
+     * @return array<string, mixed>
+     */
+    public static function brandingRules(): array
+    {
+        $rules = [
+            'branding' => ['sometimes', 'array'],
+        ];
+
+        foreach (SaveBrandingRequest::prefixedRules('branding') as $field => $fieldRules) {
+            $rules[$field] = array_merge(['exclude_without:branding'], $fieldRules);
+        }
+
+        return $rules;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public static function rulesFor(string $step): array
@@ -106,10 +125,7 @@ class TenantWizardRules
                 'domains.*.domain' => self::hostnameRules(),
                 'domains.*.is_primary' => ['required', 'boolean'],
             ],
-            'branding' => [
-                'branding' => ['required', 'array'],
-                ...SaveBrandingRequest::prefixedRules('branding'),
-            ],
+            'branding' => self::brandingRules(),
             'admin' => self::adminRules(),
             default => [],
         };

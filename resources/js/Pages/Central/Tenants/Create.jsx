@@ -101,6 +101,9 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
         password: '',
         password_confirmation: '',
     });
+    const [brandingSkipped, setBrandingSkipped] = useState(
+        () => draft != null && draft.branding == null,
+    );
     const [errors, setErrors] = useState(() => firstMessages(page.props.errors));
     const [validating, setValidating] = useState(false);
     const [submitting, setSubmitting] = useState(false);
@@ -125,7 +128,13 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
             return { step: 'admin', admin };
         }
 
-        return { id, name, domains, branding, admin };
+        const payload = { id, name, domains, admin };
+
+        if (!brandingSkipped) {
+            payload.branding = branding;
+        }
+
+        return payload;
     }
 
     // Keep the first subdomain in step with the id until the admin edits that label.
@@ -175,9 +184,43 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
                 payloadFor(step.key),
             );
 
+            if (step.key === 'branding') {
+                setBrandingSkipped(false);
+            }
+
             if (step.key === 'domains' && branding.app_name.trim() === '') {
                 setBranding((current) => ({ ...current, app_name: name.trim() }));
             }
+
+            const following = steps[index + 1];
+
+            if (following) {
+                setStepKey(following.key);
+            }
+        } catch (error) {
+            if (error.response?.status === 422) {
+                setErrors(firstMessages(error.response.data.errors));
+
+                return;
+            }
+
+            throw error;
+        } finally {
+            setValidating(false);
+        }
+    }
+
+    async function skipBranding(event) {
+        event.preventDefault();
+        setValidating(true);
+        setErrors({});
+
+        try {
+            await window.axios.post(route('central.tenants.create.validate'), {
+                step: 'branding',
+            });
+
+            setBrandingSkipped(true);
 
             const following = steps[index + 1];
 
@@ -299,6 +342,7 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
                 branding={branding}
                 admin={admin}
                 centralDomain={centralDomain}
+                brandingSkipped={brandingSkipped}
                 passwordMissing={admin.password === ''}
                 onEditPassword={() => setStepKey('admin')}
             />
@@ -339,7 +383,7 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
                     >
                         {panels[step.key]}
 
-                        <div className="flex items-center gap-4">
+                        <div className="flex flex-wrap items-center gap-4">
                             {index > 0 && (
                                 <SecondaryButton
                                     type="button"
@@ -358,6 +402,16 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
                                 <PrimaryButton disabled={validating}>
                                     Next
                                 </PrimaryButton>
+                            )}
+
+                            {step.key === 'branding' && (
+                                <SecondaryButton
+                                    type="button"
+                                    onClick={skipBranding}
+                                    disabled={validating || submitting}
+                                >
+                                    Skip, use defaults
+                                </SecondaryButton>
                             )}
 
                             <Link
@@ -703,7 +757,7 @@ function Admin({ admin, setAdmin, errors }) {
     );
 }
 
-function Review({ name, id, domains, branding, admin, centralDomain, passwordMissing, onEditPassword }) {
+function Review({ name, id, domains, branding, brandingSkipped, admin, centralDomain, passwordMissing, onEditPassword }) {
     return (
         <div className="space-y-4 text-sm text-gray-800">
             <div>
@@ -734,22 +788,28 @@ function Review({ name, id, domains, branding, admin, centralDomain, passwordMis
 
             <div>
                 <p className="text-gray-500">Branding</p>
-                <p>{branding.app_name}</p>
-                <p className="mt-1 flex items-center gap-2">
-                    <span
-                        className="inline-block h-4 w-4 rounded border border-gray-300"
-                        style={{ backgroundColor: branding.primary_color }}
-                    />
-                    Primary {branding.primary_color}
-                </p>
-                <p className="mt-1 flex items-center gap-2">
-                    <span
-                        className="inline-block h-4 w-4 rounded border border-gray-300"
-                        style={{ backgroundColor: branding.accent_color }}
-                    />
-                    Accent {branding.accent_color}
-                </p>
-                <p>{branding.support_email || 'No support email'}</p>
+                {brandingSkipped ? (
+                    <p>Defaults (can be edited later)</p>
+                ) : (
+                    <>
+                        <p>{branding.app_name}</p>
+                        <p className="mt-1 flex items-center gap-2">
+                            <span
+                                className="inline-block h-4 w-4 rounded border border-gray-300"
+                                style={{ backgroundColor: branding.primary_color }}
+                            />
+                            Primary {branding.primary_color}
+                        </p>
+                        <p className="mt-1 flex items-center gap-2">
+                            <span
+                                className="inline-block h-4 w-4 rounded border border-gray-300"
+                                style={{ backgroundColor: branding.accent_color }}
+                            />
+                            Accent {branding.accent_color}
+                        </p>
+                        <p>{branding.support_email || 'No support email'}</p>
+                    </>
+                )}
             </div>
 
             <div>

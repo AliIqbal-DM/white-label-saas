@@ -446,6 +446,35 @@ class CreateTenantWizardTest extends TenantTestCase
             ->assertJsonValidationErrors('step');
     }
 
+    public function test_the_branding_step_can_be_skipped(): void
+    {
+        $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
+            ->postJson(route('central.tenants.create.validate'), [
+                'step' => 'branding',
+            ])
+            ->assertNoContent();
+    }
+
+    public function test_a_tenant_can_be_created_without_a_branding_row(): void
+    {
+        $this->tenantIds[] = 'acme-desk';
+
+        $payload = $this->payload();
+        unset($payload['branding']);
+
+        $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
+            ->post(route('central.tenants.store'), $payload)
+            ->assertRedirect(route('central.tenants.show', 'acme-desk'));
+
+        $tenant = Tenant::query()->find('acme-desk');
+
+        $this->assertNotNull($tenant);
+        $this->assertNull($tenant->branding);
+        $this->assertDatabaseMissing('tenant_brandings', [
+            'tenant_id' => 'acme-desk',
+        ]);
+    }
+
     public function test_the_branding_step_rejects_a_bad_colour(): void
     {
         $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
