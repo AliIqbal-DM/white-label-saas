@@ -8,6 +8,7 @@ use App\Actions\Tenants\SetPrimaryDomain;
 use App\Models\Domain;
 use App\Rules\UniqueDomain;
 use App\Rules\ValidTenantDomain;
+use App\Support\ReservedNames;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -60,6 +61,18 @@ class DomainRuleTest extends TenantTestCase
             $this->assertFalse(
                 $validator->fails(),
                 "Expected [{$domain}] to be accepted: ".$validator->errors()->first('domain'),
+            );
+        }
+    }
+
+    public function test_platform_subdomains_use_the_shared_reserved_names(): void
+    {
+        $this->assertSame(ReservedNames::LIST, ValidTenantDomain::RESERVED_LABELS);
+
+        foreach (ReservedNames::LIST as $label) {
+            $this->assertTrue(
+                $this->domainValidator($label.'.platform.test')->fails(),
+                "Expected [{$label}.platform.test] to be reserved.",
             );
         }
     }
