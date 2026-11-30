@@ -25,6 +25,7 @@ class TenantCreateController extends Controller
         return Inertia::render('Central/Tenants/Create', [
             'steps' => TenantWizardRules::steps(),
             'centralDomain' => TenantWizardRules::centralDomain(),
+            'dnsTarget' => (string) config('tenancy.dns_target'),
             'defaults' => [
                 'primary_color' => config('branding.defaults.primary_color'),
                 'accent_color' => config('branding.defaults.accent_color'),
@@ -54,6 +55,7 @@ class TenantCreateController extends Controller
 
         try {
             $tenant = $createTenant(
+                $request->validated('id'),
                 $request->validated('name'),
                 collect($request->validated('domains'))->map(fn (array $domain) => [
                     'domain' => $domain['domain'],
@@ -94,6 +96,7 @@ class TenantCreateController extends Controller
             ->route('central.tenants.create')
             ->with('wizard_step', $step)
             ->with('draft', [
+                'id' => $request->validated('id'),
                 'name' => $request->validated('name'),
                 'domains' => $request->validated('domains'),
                 'branding' => $request->validated('branding'),

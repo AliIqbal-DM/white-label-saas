@@ -66,6 +66,7 @@ class StoreTenantRequest extends FormRequest
             TenantWizardRules::firstInvalidStep(array_keys($validator->errors()->messages())),
         );
         $this->session()->flash('draft', [
+            'id' => $input['id'] ?? null,
             'name' => $input['name'] ?? null,
             'domains' => $input['domains'] ?? null,
             'branding' => $input['branding'] ?? null,

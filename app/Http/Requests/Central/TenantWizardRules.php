@@ -2,10 +2,10 @@
 
 namespace App\Http\Requests\Central;
 
-use App\Rules\ProducesTenantId;
 use App\Rules\TenantDomainList;
 use App\Rules\UniqueDomain;
 use App\Rules\ValidTenantDomain;
+use App\Rules\ValidTenantId;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Validation\Rule;
 
@@ -13,8 +13,8 @@ use Illuminate\Validation\Rule;
  * One set of rules for the creation wizard. The step check and the final
  * request both call these methods, so a rule is not written twice.
  *
- * Branding sits between domains and the first admin. Its rules are the
- * branding form request's rules, nested under branding.
+ * The first admin comes before branding. Branding rules are the branding
+ * form request's rules, nested under branding.
  */
 class TenantWizardRules
 {
@@ -26,8 +26,8 @@ class TenantWizardRules
         return [
             ['key' => 'details', 'label' => 'Details'],
             ['key' => 'domains', 'label' => 'Domains'],
-            ['key' => 'branding', 'label' => 'Branding'],
             ['key' => 'admin', 'label' => 'First admin'],
+            ['key' => 'branding', 'label' => 'Branding'],
             ['key' => 'review', 'label' => 'Review'],
         ];
     }
@@ -39,7 +39,7 @@ class TenantWizardRules
      */
     public static function validatable(): array
     {
-        return ['details', 'domains', 'branding', 'admin'];
+        return ['details', 'domains', 'admin', 'branding'];
     }
 
     public static function centralDomain(): string
@@ -50,9 +50,14 @@ class TenantWizardRules
     /**
      * @return array<string, mixed>
      */
+    public static function idRules(): array
+    {
+        return ['bail', 'required', 'string', new ValidTenantId];
+    }
+
     public static function nameRules(): array
     {
-        return ['bail', 'required', 'string', 'max:255', new ProducesTenantId];
+        return ['bail', 'required', 'string', 'max:255'];
     }
 
     /**
@@ -86,12 +91,32 @@ class TenantWizardRules
     }
 
     /**
+     * Branding is optional. Skipping the step sends no branding array, and
+     * the nested required rules stay quiet unless that array is present.
+     *
+     * @return array<string, mixed>
+     */
+    public static function brandingRules(): array
+    {
+        $rules = [
+            'branding' => ['sometimes', 'array'],
+        ];
+
+        foreach (SaveBrandingRequest::prefixedRules('branding') as $field => $fieldRules) {
+            $rules[$field] = array_merge(['exclude_without:branding'], $fieldRules);
+        }
+
+        return $rules;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public static function rulesFor(string $step): array
     {
         return match ($step) {
             'details' => [
+                'id' => self::idRules(),
                 'name' => self::nameRules(),
             ],
             'domains' => [
@@ -100,10 +125,7 @@ class TenantWizardRules
                 'domains.*.domain' => self::hostnameRules(),
                 'domains.*.is_primary' => ['required', 'boolean'],
             ],
-            'branding' => [
-                'branding' => ['required', 'array'],
-                ...SaveBrandingRequest::prefixedRules('branding'),
-            ],
+            'branding' => self::brandingRules(),
             'admin' => self::adminRules(),
             default => [],
         };
@@ -128,6 +150,7 @@ class TenantWizardRules
     public static function attributes(): array
     {
         return [
+            'id' => 'tenant ID',
             'name' => 'name',
             'domains.*.label' => 'label',
             'domains.*.domain' => 'domain',
@@ -150,6 +173,10 @@ class TenantWizardRules
      */
     public static function prepare(array $input): array
     {
+        if (array_key_exists('id', $input)) {
+            $input['id'] = trim((string) $input['id']);
+        }
+
         if (array_key_exists('name', $input)) {
             $input['name'] = trim((string) $input['name']);
         }
@@ -220,7 +247,7 @@ class TenantWizardRules
      */
     public static function firstInvalidStep(array $keys): string
     {
-        foreach (['name' => 'details', 'domains' => 'domains', 'branding' => 'branding', 'admin' => 'admin'] as $prefix => $step) {
+        foreach (['id' => 'details', 'name' => 'details', 'domains' => 'domains', 'admin' => 'admin', 'branding' => 'branding'] as $prefix => $step) {
             foreach ($keys as $key) {
                 if ($key === $prefix || str_starts_with($key, $prefix.'.')) {
                     return $step;

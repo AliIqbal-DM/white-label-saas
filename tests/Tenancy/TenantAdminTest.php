@@ -189,6 +189,8 @@ class TenantAdminTest extends TenantTestCase
 
     public function test_a_super_admin_can_view_a_tenant_and_its_domains(): void
     {
+        config(['tenancy.dns_target' => 'tenants.example.net']);
+
         $tenant = $this->createTenant('acme', 'acme.platform.test');
         $tenant->update(['name' => 'Acme Industries']);
         app(AddDomain::class)($tenant, 'acme.example.com', false);
@@ -206,7 +208,10 @@ class TenantAdminTest extends TenantTestCase
                 ->where('tenant.domains.0.domain', 'acme.platform.test')
                 ->where('tenant.domains.0.is_primary', true)
                 ->where('tenant.domains.1.domain', 'acme.example.com')
-                ->where('tenant.domains.1.is_primary', false));
+                ->where('tenant.domains.1.is_primary', false)
+                ->where('tenant.domains.1.is_subdomain', false)
+                ->where('tenant.domains.0.is_subdomain', true)
+                ->where('dnsTarget', 'tenants.example.net'));
     }
 
     public function test_guests_are_redirected_from_renaming_a_tenant(): void

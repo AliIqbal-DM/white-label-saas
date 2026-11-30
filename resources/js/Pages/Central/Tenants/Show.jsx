@@ -1,4 +1,5 @@
 import Checkbox from '@/Components/Checkbox';
+import CustomDomainDnsHint from '@/Components/CustomDomainDnsHint';
 import DangerButton from '@/Components/DangerButton';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
@@ -17,6 +18,7 @@ export default function Show({
     auditUrl = null,
     users = [],
     userSearch = '',
+    dnsTarget = '',
 }) {
     const { errors } = usePage().props;
     const [confirmingDelete, setConfirmingDelete] = useState(
@@ -280,6 +282,14 @@ export default function Show({
                                                 </span>
                                             )}
                                             {domain.domain}
+                                            {!domain.is_subdomain && (
+                                                <div className="mt-1">
+                                                    <CustomDomainDnsHint
+                                                        domain={domain.domain}
+                                                        dnsTarget={dnsTarget}
+                                                    />
+                                                </div>
+                                            )}
                                         </td>
                                         <td className="px-6 py-4 text-gray-700">
                                             {domain.is_primary ? 'Yes' : 'No'}

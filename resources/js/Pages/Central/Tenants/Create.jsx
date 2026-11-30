@@ -1,3 +1,4 @@
+import CustomDomainDnsHint from '@/Components/CustomDomainDnsHint';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
@@ -5,17 +6,16 @@ import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
 import CentralLayout from '@/Layouts/CentralLayout';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
-// A hostname label suggested from the tenant name. The tenant id uses
-// underscores; a subdomain label uses hyphens.
-function suggestLabel(name) {
+// A tenant id suggested from the name. The subdomain label copies this id.
+function suggestId(name) {
     return name
         .trim()
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '')
-        .slice(0, 63)
+        .slice(0, 50)
         .replace(/-+$/g, '');
 }
 
@@ -41,10 +41,11 @@ function firstMessages(errors) {
 // Earliest step that owns one of the error keys. admin.name must not match name.
 function firstInvalidStep(keys) {
     const order = [
+        ['id', 'details'],
         ['name', 'details'],
         ['domains', 'domains'],
-        ['branding', 'branding'],
         ['admin', 'admin'],
+        ['branding', 'branding'],
     ];
 
     for (const [prefix, step] of order) {
@@ -56,9 +57,9 @@ function firstInvalidStep(keys) {
     return 'details';
 }
 
-function initialDomains(draft) {
+function initialDomains(draft, label) {
     if (!Array.isArray(draft?.domains) || draft.domains.length === 0) {
-        return [{ type: 'subdomain', label: '', domain: '', is_primary: true }];
+        return [{ type: 'subdomain', label, domain: '', is_primary: true }];
     }
 
     const rows = draft.domains.map((row) => ({
@@ -75,15 +76,20 @@ function initialDomains(draft) {
     return rows;
 }
 
-export default function Create({ steps, centralDomain, draft, resumeStep, defaults }) {
+export default function Create({ steps, centralDomain, dnsTarget, draft, resumeStep, defaults }) {
     const page = usePage();
     const startingStep = steps.some((step) => step.key === resumeStep)
         ? resumeStep
         : steps[0].key;
 
+    const startingId = draft?.id ?? suggestId(draft?.name ?? '');
+    const labelSuggestion = useRef(startingId);
+
     const [stepKey, setStepKey] = useState(startingStep);
     const [name, setName] = useState(draft?.name ?? '');
-    const [domains, setDomains] = useState(() => initialDomains(draft));
+    const [id, setId] = useState(startingId);
+    const [idTouched, setIdTouched] = useState((draft?.id ?? '') !== '');
+    const [domains, setDomains] = useState(() => initialDomains(draft, startingId));
     const [branding, setBranding] = useState({
         app_name: draft?.branding?.app_name ?? '',
         primary_color: draft?.branding?.primary_color ?? defaults.primary_color,
@@ -96,7 +102,9 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
         password: '',
         password_confirmation: '',
     });
-    const [suggestion, setSuggestion] = useState(() => suggestLabel(draft?.name ?? ''));
+    const [brandingSkipped, setBrandingSkipped] = useState(
+        () => draft != null && draft.branding == null,
+    );
     const [errors, setErrors] = useState(() => firstMessages(page.props.errors));
     const [validating, setValidating] = useState(false);
     const [submitting, setSubmitting] = useState(false);
@@ -106,7 +114,7 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
 
     function payloadFor(key) {
         if (key === 'details') {
-            return { step: 'details', name };
+            return { step: 'details', id, name };
         }
 
         if (key === 'domains') {
@@ -121,11 +129,18 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
             return { step: 'admin', admin };
         }
 
-        return { name, domains, branding, admin };
+        const payload = { id, name, domains, admin };
+
+        if (!brandingSkipped) {
+            payload.branding = branding;
+        }
+
+        return payload;
     }
 
-    function applySuggestion() {
-        const nextSuggestion = suggestLabel(name);
+    // Keep the first subdomain in step with the id until the admin edits that label.
+    function syncLabel(nextId) {
+        const previous = labelSuggestion.current;
 
         setDomains((rows) =>
             rows.map((row, rowIndex) => {
@@ -133,14 +148,30 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
                     return row;
                 }
 
-                if (row.label === '' || row.label === suggestion) {
-                    return { ...row, label: nextSuggestion };
+                if (row.label === '' || row.label === previous) {
+                    return { ...row, label: nextId };
                 }
 
                 return row;
             }),
         );
-        setSuggestion(nextSuggestion);
+        labelSuggestion.current = nextId;
+    }
+
+    function changeName(value) {
+        setName(value);
+
+        if (!idTouched) {
+            const nextId = suggestId(value);
+            setId(nextId);
+            syncLabel(nextId);
+        }
+    }
+
+    function changeId(value) {
+        setIdTouched(true);
+        setId(value);
+        syncLabel(value);
     }
 
     async function next(event) {
@@ -154,13 +185,43 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
                 payloadFor(step.key),
             );
 
-            if (step.key === 'details') {
-                applySuggestion();
+            if (step.key === 'branding') {
+                setBrandingSkipped(false);
             }
 
             if (step.key === 'domains' && branding.app_name.trim() === '') {
                 setBranding((current) => ({ ...current, app_name: name.trim() }));
             }
+
+            const following = steps[index + 1];
+
+            if (following) {
+                setStepKey(following.key);
+            }
+        } catch (error) {
+            if (error.response?.status === 422) {
+                setErrors(firstMessages(error.response.data.errors));
+
+                return;
+            }
+
+            throw error;
+        } finally {
+            setValidating(false);
+        }
+    }
+
+    async function skipBranding(event) {
+        event.preventDefault();
+        setValidating(true);
+        setErrors({});
+
+        try {
+            await window.axios.post(route('central.tenants.create.validate'), {
+                step: 'branding',
+            });
+
+            setBrandingSkipped(true);
 
             const following = steps[index + 1];
 
@@ -242,27 +303,23 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
         details: (
             <Details
                 name={name}
-                setName={setName}
-                error={errors.name}
+                id={id}
+                onName={changeName}
+                onId={changeId}
+                nameError={errors.name}
+                idError={errors.id}
             />
         ),
         domains: (
             <Domains
                 domains={domains}
                 centralDomain={centralDomain}
-                suggestion={suggestion}
+                dnsTarget={dnsTarget}
                 errors={errors}
                 updateDomain={updateDomain}
                 setPrimary={setPrimary}
                 addDomain={addDomain}
                 removeDomain={removeDomain}
-            />
-        ),
-        branding: (
-            <Branding
-                branding={branding}
-                setBranding={setBranding}
-                errors={errors}
             />
         ),
         admin: (
@@ -272,15 +329,24 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
                 errors={errors}
             />
         ),
+        branding: (
+            <Branding
+                branding={branding}
+                setBranding={setBranding}
+                errors={errors}
+            />
+        ),
         review: (
             <Review
                 name={name}
+                id={id}
                 domains={domains}
                 branding={branding}
                 admin={admin}
                 centralDomain={centralDomain}
+                brandingSkipped={brandingSkipped}
                 passwordMissing={admin.password === ''}
-                onEditPassword={() => setStepKey('admin')}
+                onEdit={setStepKey}
             />
         ),
     };
@@ -296,15 +362,19 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
             <Head title="New tenant" />
 
             <div className="py-12">
-                <div className="mx-auto max-w-3xl space-y-6 sm:px-6 lg:px-8">
-                    <ol className="flex flex-wrap gap-x-6 gap-y-2 bg-white px-6 py-4 shadow-sm sm:rounded-lg">
+                <div className="mx-auto max-w-3xl space-y-6 px-4 sm:px-6 lg:px-8">
+                    <ol
+                        aria-label="Tenant creation progress"
+                        className="flex gap-x-6 overflow-x-auto bg-white px-4 py-4 shadow-sm sm:rounded-lg sm:px-6"
+                    >
                         {steps.map((item, itemIndex) => (
                             <li
                                 key={item.key}
                                 className={
-                                    item.key === step.key
-                                        ? 'text-sm font-semibold text-gray-900'
-                                        : 'text-sm text-gray-500'
+                                    'shrink-0 whitespace-nowrap text-sm ' +
+                                    (item.key === step.key
+                                        ? 'font-semibold text-gray-900'
+                                        : 'text-gray-600')
                                 }
                                 aria-current={item.key === step.key ? 'step' : undefined}
                             >
@@ -315,11 +385,11 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
 
                     <form
                         onSubmit={step.key === 'review' ? create : next}
-                        className="space-y-6 bg-white p-6 shadow-sm sm:rounded-lg"
+                        className="space-y-6 bg-white p-4 shadow-sm sm:rounded-lg sm:p-6"
                     >
                         {panels[step.key]}
 
-                        <div className="flex items-center gap-4">
+                        <div className="flex flex-wrap items-center gap-4">
                             {index > 0 && (
                                 <SecondaryButton
                                     type="button"
@@ -340,6 +410,16 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
                                 </PrimaryButton>
                             )}
 
+                            {step.key === 'branding' && (
+                                <SecondaryButton
+                                    type="button"
+                                    onClick={skipBranding}
+                                    disabled={validating || submitting}
+                                >
+                                    Skip, use defaults
+                                </SecondaryButton>
+                            )}
+
                             <Link
                                 href={route('central.tenants.index')}
                                 className="text-sm text-gray-600 hover:text-gray-900"
@@ -354,21 +434,47 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
     );
 }
 
-function Details({ name, setName, error }) {
+function Details({ name, id, onName, onId, nameError, idError }) {
     return (
-        <div>
-            <InputLabel htmlFor="name" value="Tenant name" />
+        <div className="space-y-6">
+            <div>
+                <InputLabel htmlFor="name" value="Tenant name" />
 
-            <TextInput
-                id="name"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                className="mt-1 block w-full"
-                isFocused
-                required
-            />
+                <TextInput
+                    id="name"
+                    value={name}
+                    onChange={(event) => onName(event.target.value)}
+                    className="mt-1 block w-full"
+                    isFocused
+                    required
+                />
 
-            <InputError message={error} className="mt-2" />
+                <InputError message={nameError} className="mt-2" role="alert" />
+            </div>
+
+            <div>
+                <InputLabel htmlFor="tenant-id" value="Tenant ID" />
+
+                <TextInput
+                    id="tenant-id"
+                    value={id}
+                    onChange={(event) => onId(event.target.value)}
+                    className="mt-1 block w-full"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    aria-describedby="tenant-id-help"
+                    required
+                />
+
+                <p id="tenant-id-help" className="mt-1 text-sm text-gray-600">
+                    {
+                        "Used for the tenant's database (wl_<id>) and storage folder. It can't be changed after the tenant is created."
+                    }
+                </p>
+
+                <InputError message={idError} className="mt-2" role="alert" />
+            </div>
         </div>
     );
 }
@@ -376,7 +482,7 @@ function Details({ name, setName, error }) {
 function Domains({
     domains,
     centralDomain,
-    suggestion,
+    dnsTarget,
     errors,
     updateDomain,
     setPrimary,
@@ -385,6 +491,10 @@ function Domains({
 }) {
     return (
         <div className="space-y-6">
+            <p className="text-sm text-gray-600">
+                The primary domain is used for the login URL and all links.
+            </p>
+
             {domains.map((row, index) => {
                 const shown = hostname(row, centralDomain);
 
@@ -421,7 +531,6 @@ function Domains({
                                 <TextInput
                                     id={`domain-label-${index}`}
                                     value={row.label}
-                                    placeholder={index === 0 ? suggestion : ''}
                                     onChange={(event) =>
                                         updateDomain(index, { label: event.target.value })
                                     }
@@ -432,6 +541,7 @@ function Domains({
                                 <InputError
                                     message={errors[`domains.${index}.label`]}
                                     className="mt-2"
+                                    role="alert"
                                 />
                             </div>
                         ) : (
@@ -454,16 +564,24 @@ function Domains({
                             </div>
                         )}
 
-                        <p className="text-sm text-gray-700">
+                        <p className="break-all text-sm text-gray-700">
                             {shown !== '' ? shown : 'The full hostname appears here.'}
                         </p>
+
+                        {row.type === 'custom' && (
+                            <CustomDomainDnsHint
+                                domain={shown}
+                                dnsTarget={dnsTarget}
+                            />
+                        )}
 
                         <InputError
                             message={errors[`domains.${index}.domain`]}
                             className="mt-2"
+                            role="alert"
                         />
 
-                        <label className="flex items-center gap-2 text-sm text-gray-700">
+                        <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700">
                             <input
                                 type="radio"
                                 name="primary-domain"
@@ -485,7 +603,7 @@ function Domains({
                 );
             })}
 
-            <InputError message={errors.domains} className="mt-2" />
+            <InputError message={errors.domains} className="mt-2" role="alert" />
 
             <SecondaryButton type="button" onClick={addDomain}>
                 Add domain
@@ -517,7 +635,7 @@ function Branding({ branding, setBranding, errors }) {
                     Shown in the tenant app. It starts as the tenant name.
                 </p>
 
-                <InputError message={errors['branding.app_name']} className="mt-2" />
+                <InputError message={errors['branding.app_name']} className="mt-2" role="alert" />
             </div>
 
             <ColourField
@@ -547,7 +665,7 @@ function Branding({ branding, setBranding, errors }) {
                     className="mt-1 block w-full"
                 />
 
-                <InputError message={errors['branding.support_email']} className="mt-2" />
+                <InputError message={errors['branding.support_email']} className="mt-2" role="alert" />
             </div>
         </div>
     );
@@ -579,7 +697,7 @@ function ColourField({ id, label, value, onChange, error }) {
                 />
             </div>
 
-            <InputError message={error} className="mt-2" />
+            <InputError message={error} className="mt-2" role="alert" />
         </div>
     );
 }
@@ -603,7 +721,7 @@ function Admin({ admin, setAdmin, errors }) {
                     required
                 />
 
-                <InputError message={errors['admin.name']} className="mt-2" />
+                <InputError message={errors['admin.name']} className="mt-2" role="alert" />
             </div>
 
             <div>
@@ -618,7 +736,7 @@ function Admin({ admin, setAdmin, errors }) {
                     required
                 />
 
-                <InputError message={errors['admin.email']} className="mt-2" />
+                <InputError message={errors['admin.email']} className="mt-2" role="alert" />
             </div>
 
             <div>
@@ -634,7 +752,7 @@ function Admin({ admin, setAdmin, errors }) {
                     required
                 />
 
-                <InputError message={errors['admin.password']} className="mt-2" />
+                <InputError message={errors['admin.password']} className="mt-2" role="alert" />
             </div>
 
             <div>
@@ -659,19 +777,18 @@ function Admin({ admin, setAdmin, errors }) {
     );
 }
 
-function Review({ name, domains, branding, admin, centralDomain, passwordMissing, onEditPassword }) {
+function Review({ name, id, domains, branding, brandingSkipped, admin, centralDomain, passwordMissing, onEdit }) {
     return (
         <div className="space-y-4 text-sm text-gray-800">
-            <div>
-                <p className="text-gray-500">Tenant name</p>
+            <ReviewSection title="Details" onEdit={() => onEdit('details')}>
                 <p>{name}</p>
-            </div>
+                <p className="break-all">{id}</p>
+            </ReviewSection>
 
-            <div>
-                <p className="text-gray-500">Domains</p>
-                <ul className="mt-1 space-y-1">
+            <ReviewSection title="Domains" onEdit={() => onEdit('domains')}>
+                <ul className="space-y-1">
                     {domains.map((row, index) => (
-                        <li key={index}>
+                        <li key={index} className="break-all">
                             {row.is_primary && (
                                 <span title="Primary" aria-label="Primary domain">
                                     ★{' '}
@@ -681,46 +798,68 @@ function Review({ name, domains, branding, admin, centralDomain, passwordMissing
                         </li>
                     ))}
                 </ul>
-            </div>
+            </ReviewSection>
 
-            <div>
-                <p className="text-gray-500">Branding</p>
-                <p>{branding.app_name}</p>
-                <p className="mt-1 flex items-center gap-2">
-                    <span
-                        className="inline-block h-4 w-4 rounded border border-gray-300"
-                        style={{ backgroundColor: branding.primary_color }}
-                    />
-                    Primary {branding.primary_color}
-                </p>
-                <p className="mt-1 flex items-center gap-2">
-                    <span
-                        className="inline-block h-4 w-4 rounded border border-gray-300"
-                        style={{ backgroundColor: branding.accent_color }}
-                    />
-                    Accent {branding.accent_color}
-                </p>
-                <p>{branding.support_email || 'No support email'}</p>
-            </div>
-
-            <div>
-                <p className="text-gray-500">First admin</p>
+            <ReviewSection title="First admin" onEdit={() => onEdit('admin')}>
                 <p>{admin.name}</p>
-                <p>{admin.email}</p>
-            </div>
+                <p className="break-all">{admin.email}</p>
+            </ReviewSection>
 
             {passwordMissing && (
-                <div className="rounded-md bg-yellow-50 p-4 text-yellow-800">
+                <div className="rounded-md bg-yellow-50 p-4 text-yellow-800" role="status">
                     <p>The password was not kept. Enter it again before creating the tenant.</p>
                     <button
                         type="button"
-                        onClick={onEditPassword}
-                        className="mt-2 text-sm font-medium text-yellow-900 underline"
+                        onClick={() => onEdit('admin')}
+                        className="mt-2 cursor-pointer text-sm font-medium text-yellow-900 underline transition-colors duration-200 hover:text-yellow-950"
                     >
                         Enter password
                     </button>
                 </div>
             )}
+
+            <ReviewSection title="Branding" onEdit={() => onEdit('branding')}>
+                {brandingSkipped ? (
+                    <p>Defaults (can be edited later)</p>
+                ) : (
+                    <>
+                        <p>{branding.app_name}</p>
+                        <p className="mt-1 flex items-center gap-2">
+                            <span
+                                className="inline-block h-4 w-4 rounded border border-gray-300"
+                                style={{ backgroundColor: branding.primary_color }}
+                            />
+                            Primary {branding.primary_color}
+                        </p>
+                        <p className="mt-1 flex items-center gap-2">
+                            <span
+                                className="inline-block h-4 w-4 rounded border border-gray-300"
+                                style={{ backgroundColor: branding.accent_color }}
+                            />
+                            Accent {branding.accent_color}
+                        </p>
+                        <p className="break-all">{branding.support_email || 'No support email'}</p>
+                    </>
+                )}
+            </ReviewSection>
         </div>
+    );
+}
+
+function ReviewSection({ title, onEdit, children }) {
+    return (
+        <section className="space-y-1 border-b border-gray-100 pb-4">
+            <div className="flex items-center justify-between gap-3">
+                <h3 className="font-medium text-gray-500">{title}</h3>
+                <button
+                    type="button"
+                    onClick={onEdit}
+                    className="cursor-pointer text-sm font-medium text-indigo-600 transition-colors duration-200 hover:text-indigo-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+                >
+                    Edit
+                </button>
+            </div>
+            {children}
+        </section>
     );
 }

@@ -13,7 +13,6 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Rules\ValidTenantDomain;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -30,14 +29,16 @@ class CreateTenant
      * @param  array{name: string, email: string, password: string}  $admin
      * @param  array{app_name?: string, primary_color?: string, accent_color?: string, support_email?: string|null}|null  $branding
      */
-    public function __invoke(string $name, array $domains, array $admin, ?array $branding = null): Tenant
+    public function __invoke(string $id, string $name, array $domains, array $admin, ?array $branding = null): Tenant
     {
+        // The caller chooses the id. It is not derived from the name, because
+        // the id names the database and cannot be changed later.
+        $id = trim($id);
         $name = trim($name);
         $domains = $this->normalizeDomains($domains);
-        $id = Str::slug($name, '_');
         $branding = $branding === null ? null : SaveBrandingRequest::normalize($branding);
 
-        $this->validate($name, $domains, $admin, $branding);
+        $this->validate($id, $name, $domains, $admin, $branding);
 
         // CREATE DATABASE commits immediately in MySQL, so a transaction
         // cannot undo a half-built tenant. If a later step fails, delete
@@ -114,14 +115,16 @@ class CreateTenant
      * @param  array{name?: string, email?: string, password?: string}  $admin
      * @param  array<string, mixed>|null  $branding
      */
-    private function validate(string $name, array $domains, array $admin, ?array $branding): void
+    private function validate(string $id, string $name, array $domains, array $admin, ?array $branding): void
     {
         $input = [
+            'id' => $id,
             'name' => $name,
             'domains' => $domains,
             'admin' => $admin,
         ];
         $rules = [
+            'id' => TenantWizardRules::idRules(),
             'name' => TenantWizardRules::nameRules(),
             'domains' => TenantWizardRules::domainListRules(),
             'domains.*.domain' => TenantWizardRules::hostnameRules(),

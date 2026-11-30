@@ -2,6 +2,7 @@
 
 namespace App\Rules;
 
+use App\Support\ReservedNames;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 
@@ -12,15 +13,13 @@ use Illuminate\Contracts\Validation\ValidationRule;
  */
 class ValidTenantDomain implements ValidationRule
 {
-    /** @var list<string> */
-    public const RESERVED_LABELS = [
-        'www',
-        'admin',
-        'api',
-        'app',
-        'mail',
-        'platform',
-    ];
+    /**
+     * Alias of the shared list. Callers that already read this constant
+     * keep working, and a tenant id uses the same words.
+     *
+     * @var list<string>
+     */
+    public const RESERVED_LABELS = ReservedNames::LIST;
 
     public static function normalize(string $value): string
     {

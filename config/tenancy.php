@@ -32,6 +32,12 @@ return [
     ],
 
     /**
+     * Hostname shown as the CNAME target for a custom domain.
+     * Defaults to the first central domain.
+     */
+    'dns_target' => env('TENANT_DNS_TARGET', env('CENTRAL_DOMAIN', 'platform.test')),
+
+    /**
      * Tenancy bootstrappers are executed when tenancy is initialized.
      * Their responsibility is making Laravel features tenant-aware.
      *
