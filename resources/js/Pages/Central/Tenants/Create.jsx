@@ -43,8 +43,8 @@ function firstInvalidStep(keys) {
         ['id', 'details'],
         ['name', 'details'],
         ['domains', 'domains'],
-        ['branding', 'branding'],
         ['admin', 'admin'],
+        ['branding', 'branding'],
     ];
 
     for (const [prefix, step] of order) {
@@ -277,17 +277,17 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
                 removeDomain={removeDomain}
             />
         ),
-        branding: (
-            <Branding
-                branding={branding}
-                setBranding={setBranding}
-                errors={errors}
-            />
-        ),
         admin: (
             <Admin
                 admin={admin}
                 setAdmin={setAdmin}
+                errors={errors}
+            />
+        ),
+        branding: (
+            <Branding
+                branding={branding}
+                setBranding={setBranding}
                 errors={errors}
             />
         ),

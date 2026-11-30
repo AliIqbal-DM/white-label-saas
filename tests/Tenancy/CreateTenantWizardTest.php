@@ -3,6 +3,7 @@
 namespace Tests\Tenancy;
 
 use App\Enums\CentralRole;
+use App\Http\Requests\Central\TenantWizardRules;
 use App\Models\CentralAdmin;
 use App\Models\Domain;
 use App\Models\Tenant;
@@ -72,9 +73,20 @@ class CreateTenantWizardTest extends TenantTestCase
                 ->where('centralDomain', 'platform.test')
                 ->where('steps.0.key', 'details')
                 ->where('steps.1.key', 'domains')
-                ->where('steps.2.key', 'branding')
-                ->where('steps.3.key', 'admin')
+                ->where('steps.2.key', 'admin')
+                ->where('steps.3.key', 'branding')
                 ->where('steps.4.key', 'review'));
+    }
+
+    public function test_the_earliest_failing_step_follows_the_wizard_order(): void
+    {
+        $this->assertSame(
+            ['details', 'domains', 'admin', 'branding'],
+            TenantWizardRules::validatable(),
+        );
+        $this->assertSame('details', TenantWizardRules::firstInvalidStep(['id', 'admin.email']));
+        $this->assertSame('admin', TenantWizardRules::firstInvalidStep(['branding.app_name', 'admin.email']));
+        $this->assertSame('branding', TenantWizardRules::firstInvalidStep(['branding.primary_color']));
     }
 
     public function test_details_are_accepted_for_a_name_and_an_explicit_id(): void

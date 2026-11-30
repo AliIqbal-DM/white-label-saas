@@ -13,8 +13,8 @@ use Illuminate\Validation\Rule;
  * One set of rules for the creation wizard. The step check and the final
  * request both call these methods, so a rule is not written twice.
  *
- * Branding sits between domains and the first admin. Its rules are the
- * branding form request's rules, nested under branding.
+ * The first admin comes before branding. Branding rules are the branding
+ * form request's rules, nested under branding.
  */
 class TenantWizardRules
 {
@@ -26,8 +26,8 @@ class TenantWizardRules
         return [
             ['key' => 'details', 'label' => 'Details'],
             ['key' => 'domains', 'label' => 'Domains'],
-            ['key' => 'branding', 'label' => 'Branding'],
             ['key' => 'admin', 'label' => 'First admin'],
+            ['key' => 'branding', 'label' => 'Branding'],
             ['key' => 'review', 'label' => 'Review'],
         ];
     }
@@ -39,7 +39,7 @@ class TenantWizardRules
      */
     public static function validatable(): array
     {
-        return ['details', 'domains', 'branding', 'admin'];
+        return ['details', 'domains', 'admin', 'branding'];
     }
 
     public static function centralDomain(): string
@@ -231,7 +231,7 @@ class TenantWizardRules
      */
     public static function firstInvalidStep(array $keys): string
     {
-        foreach (['id' => 'details', 'name' => 'details', 'domains' => 'domains', 'branding' => 'branding', 'admin' => 'admin'] as $prefix => $step) {
+        foreach (['id' => 'details', 'name' => 'details', 'domains' => 'domains', 'admin' => 'admin', 'branding' => 'branding'] as $prefix => $step) {
             foreach ($keys as $key) {
                 if ($key === $prefix || str_starts_with($key, $prefix.'.')) {
                     return $step;
