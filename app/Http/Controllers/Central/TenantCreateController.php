@@ -54,6 +54,7 @@ class TenantCreateController extends Controller
 
         try {
             $tenant = $createTenant(
+                $request->validated('id'),
                 $request->validated('name'),
                 collect($request->validated('domains'))->map(fn (array $domain) => [
                     'domain' => $domain['domain'],
@@ -94,6 +95,7 @@ class TenantCreateController extends Controller
             ->route('central.tenants.create')
             ->with('wizard_step', $step)
             ->with('draft', [
+                'id' => $request->validated('id'),
                 'name' => $request->validated('name'),
                 'domains' => $request->validated('domains'),
                 'branding' => $request->validated('branding'),

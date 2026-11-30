@@ -19,7 +19,7 @@ class CreateTenantTest extends TenantTestCase
         if (isset($this->app)) {
             $this->deleteCreatedTenants();
 
-            foreach (['wl_test_acme', 'wl_test_acme_corp'] as $database) {
+            foreach (['wl_test_acme', 'wl_test_acme-desk', 'wl_test_acme-corp'] as $database) {
                 $this->dropTestDatabase($database);
             }
         }
@@ -30,6 +30,7 @@ class CreateTenantTest extends TenantTestCase
     public function test_it_creates_the_tenant_its_domains_and_an_admin_who_can_log_in(): void
     {
         $tenant = app(CreateTenant::class)(
+            'acme-desk',
             'Acme Corp',
             [
                 ['domain' => 'acme.platform.test', 'is_primary' => true],
@@ -41,14 +42,14 @@ class CreateTenantTest extends TenantTestCase
                 'password' => 'password',
             ],
         );
-        $this->tenantIds[] = 'acme_corp';
+        $this->tenantIds[] = 'acme-desk';
 
-        $this->assertSame('acme_corp', $tenant->getKey());
+        $this->assertSame('acme-desk', $tenant->getKey());
         $this->assertSame('Acme Corp', $tenant->name);
         $this->assertTrue($tenant->isActive());
         $this->assertNull($tenant->suspended_at);
 
-        $raw = DB::table('tenants')->where('id', 'acme_corp')->first();
+        $raw = DB::table('tenants')->where('id', 'acme-desk')->first();
         $data = json_decode($raw->data ?? 'null', true) ?? [];
 
         $this->assertSame('Acme Corp', $raw->name);
@@ -89,6 +90,7 @@ class CreateTenantTest extends TenantTestCase
 
         try {
             app(CreateTenant::class)(
+                'acme',
                 'Acme',
                 [
                     ['domain' => 'acme.platform.test', 'is_primary' => true],
@@ -112,10 +114,11 @@ class CreateTenantTest extends TenantTestCase
 
     public function test_an_existing_id_is_rejected_before_a_database_is_created(): void
     {
-        $this->createTenant('acme_corp', 'taken.platform.test');
+        $this->createTenant('taken-id', 'taken.platform.test');
 
         try {
             app(CreateTenant::class)(
+                'taken-id',
                 'Acme Corp',
                 [
                     ['domain' => 'acme.platform.test', 'is_primary' => true],
@@ -128,11 +131,11 @@ class CreateTenantTest extends TenantTestCase
             );
             $this->fail('A duplicate tenant id should fail validation.');
         } catch (ValidationException $exception) {
-            $this->assertArrayHasKey('name', $exception->errors());
+            $this->assertArrayHasKey('id', $exception->errors());
         }
 
         $this->assertSame(1, Tenant::query()->count());
-        $this->assertFalse($this->databaseExists('wl_test_acme'));
+        $this->assertFalse($this->databaseExists('wl_test_acme-corp'));
     }
 
     private function databaseExists(string $database): bool

@@ -18,7 +18,7 @@ class CreateTenantWizardTest extends TenantTestCase
         if (isset($this->app)) {
             $this->deleteCreatedTenants();
 
-            foreach (['wl_test_acme', 'wl_test_acme_corp'] as $database) {
+            foreach (['wl_test_acme', 'wl_test_acme-desk'] as $database) {
                 $this->dropTestDatabase($database);
             }
         }
@@ -33,6 +33,7 @@ class CreateTenantWizardTest extends TenantTestCase
 
         $this->post(route('central.tenants.create.validate'), [
             'step' => 'details',
+            'id' => 'acme',
             'name' => 'Acme',
         ])->assertRedirect(route('central.login'));
 
@@ -51,6 +52,7 @@ class CreateTenantWizardTest extends TenantTestCase
         $this->actingAs($support, 'central')
             ->postJson(route('central.tenants.create.validate'), [
                 'step' => 'details',
+                'id' => 'acme',
                 'name' => 'Acme',
             ])
             ->assertForbidden();
@@ -75,11 +77,12 @@ class CreateTenantWizardTest extends TenantTestCase
                 ->where('steps.4.key', 'review'));
     }
 
-    public function test_details_are_accepted_when_the_name_can_become_a_tenant_id(): void
+    public function test_details_are_accepted_for_a_name_and_an_explicit_id(): void
     {
         $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
             ->postJson(route('central.tenants.create.validate'), [
                 'step' => 'details',
+                'id' => ' acme-corp ',
                 'name' => '  Acme Corp  ',
             ])
             ->assertNoContent();
@@ -90,6 +93,7 @@ class CreateTenantWizardTest extends TenantTestCase
         $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
             ->postJson(route('central.tenants.create.validate'), [
                 'step' => 'details',
+                'id' => 'acme',
                 'name' => '   ',
             ])
             ->assertUnprocessable()
@@ -101,44 +105,37 @@ class CreateTenantWizardTest extends TenantTestCase
         $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
             ->postJson(route('central.tenants.create.validate'), [
                 'step' => 'details',
+                'id' => 'acme',
                 'name' => str_repeat('a', 256),
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['name' => 'The name field must not be greater than 255 characters.']);
     }
 
-    public function test_details_reject_a_name_that_cannot_become_a_tenant_id(): void
+    public function test_details_reject_an_invalid_tenant_id(): void
     {
-        $admin = $this->admin(CentralRole::SuperAdmin);
-
-        $this->actingAs($admin, 'central')
+        $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
             ->postJson(route('central.tenants.create.validate'), [
                 'step' => 'details',
-                'name' => '!!!',
+                'id' => 'Acme',
+                'name' => 'Acme',
             ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['name' => 'The name must produce a tenant id of 1 to 50 characters.']);
-
-        $this->actingAs($admin, 'central')
-            ->postJson(route('central.tenants.create.validate'), [
-                'step' => 'details',
-                'name' => str_repeat('a', 51),
-            ])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['name' => 'The name must produce a tenant id of 1 to 50 characters.']);
+            ->assertJsonValidationErrors(['id' => 'The tenant ID may only contain lowercase letters, numbers, and single dashes.']);
     }
 
-    public function test_details_reject_a_name_that_matches_an_existing_tenant(): void
+    public function test_details_reject_an_id_that_already_exists(): void
     {
         $this->createTenant('acme', 'acme.platform.test');
 
         $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
             ->postJson(route('central.tenants.create.validate'), [
                 'step' => 'details',
-                'name' => 'Acme',
+                'id' => 'acme',
+                'name' => 'A Different Name',
             ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['name' => 'A tenant with this name already exists.']);
+            ->assertJsonValidationErrors(['id' => 'A tenant with this ID already exists.']);
     }
 
     public function test_domains_are_accepted_for_a_subdomain_and_a_custom_domain(): void
@@ -342,16 +339,18 @@ class CreateTenantWizardTest extends TenantTestCase
 
     public function test_a_super_admin_creates_a_tenant_and_its_admin_can_log_in(): void
     {
-        $this->tenantIds[] = 'acme_corp';
+        $this->tenantIds[] = 'acme-desk';
 
         $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
             ->post(route('central.tenants.store'), $this->payload())
-            ->assertRedirect(route('central.tenants.show', 'acme_corp'))
+            ->assertRedirect(route('central.tenants.show', 'acme-desk'))
             ->assertSessionHas('success', 'Tenant created.');
 
-        $tenant = Tenant::query()->find('acme_corp');
+        $tenant = Tenant::query()->find('acme-desk');
 
         $this->assertNotNull($tenant);
+        // acme-desk is the submitted id. The slug of "Acme Corp" would be acme-corp.
+        $this->assertSame('acme-desk', $tenant->getKey());
         $this->assertSame('Acme Corp', $tenant->name);
         $this->assertSame('Acme Desk', $tenant->branding->app_name);
         $this->assertSame('#112233', $tenant->branding->primary_color);
@@ -376,7 +375,7 @@ class CreateTenantWizardTest extends TenantTestCase
         $this->tenantIds[] = 'acme';
 
         $response = $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
-            ->post(route('central.tenants.store'), $this->payload('Acme', 'acme', 'wizard-secret-password'));
+            ->post(route('central.tenants.store'), $this->payload('Acme', 'acme', 'acme', 'wizard-secret-password'));
 
         $response->assertRedirect(route('central.tenants.create'));
         $response->assertSessionHas('error', 'The tenant could not be created. Nothing was saved.');
@@ -397,11 +396,11 @@ class CreateTenantWizardTest extends TenantTestCase
     public function test_a_final_validation_error_returns_to_the_first_failing_step(): void
     {
         $response = $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
-            ->post(route('central.tenants.store'), $this->payload('!!!', 'acme', 'wizard-secret-password'));
+            ->post(route('central.tenants.store'), $this->payload('Acme Corp', 'Acme', 'acme', 'wizard-secret-password'));
 
         $response->assertRedirect(route('central.tenants.create'));
         $response->assertSessionHas('wizard_step', 'details');
-        $response->assertSessionHasErrors(['name' => 'The name must produce a tenant id of 1 to 50 characters.']);
+        $response->assertSessionHasErrors(['id' => 'The tenant ID may only contain lowercase letters, numbers, and single dashes.']);
 
         $old = session()->getOldInput();
 
@@ -454,9 +453,10 @@ class CreateTenantWizardTest extends TenantTestCase
     /**
      * @return array<string, mixed>
      */
-    private function payload(string $name = 'Acme Corp', string $label = 'acme', string $password = 'password'): array
+    private function payload(string $name = 'Acme Corp', string $id = 'acme-desk', string $label = 'acme', string $password = 'password'): array
     {
         return [
+            'id' => $id,
             'name' => $name,
             'domains' => [
                 ['type' => 'subdomain', 'label' => $label, 'is_primary' => true],

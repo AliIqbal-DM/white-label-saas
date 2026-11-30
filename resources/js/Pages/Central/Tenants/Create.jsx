@@ -5,17 +5,16 @@ import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
 import CentralLayout from '@/Layouts/CentralLayout';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
-// A hostname label suggested from the tenant name. The tenant id uses
-// underscores; a subdomain label uses hyphens.
-function suggestLabel(name) {
+// A tenant id suggested from the name. The subdomain label copies this id.
+function suggestId(name) {
     return name
         .trim()
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '')
-        .slice(0, 63)
+        .slice(0, 50)
         .replace(/-+$/g, '');
 }
 
@@ -41,6 +40,7 @@ function firstMessages(errors) {
 // Earliest step that owns one of the error keys. admin.name must not match name.
 function firstInvalidStep(keys) {
     const order = [
+        ['id', 'details'],
         ['name', 'details'],
         ['domains', 'domains'],
         ['branding', 'branding'],
@@ -56,9 +56,9 @@ function firstInvalidStep(keys) {
     return 'details';
 }
 
-function initialDomains(draft) {
+function initialDomains(draft, label) {
     if (!Array.isArray(draft?.domains) || draft.domains.length === 0) {
-        return [{ type: 'subdomain', label: '', domain: '', is_primary: true }];
+        return [{ type: 'subdomain', label, domain: '', is_primary: true }];
     }
 
     const rows = draft.domains.map((row) => ({
@@ -81,9 +81,14 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
         ? resumeStep
         : steps[0].key;
 
+    const startingId = draft?.id ?? suggestId(draft?.name ?? '');
+    const labelSuggestion = useRef(startingId);
+
     const [stepKey, setStepKey] = useState(startingStep);
     const [name, setName] = useState(draft?.name ?? '');
-    const [domains, setDomains] = useState(() => initialDomains(draft));
+    const [id, setId] = useState(startingId);
+    const [idTouched, setIdTouched] = useState((draft?.id ?? '') !== '');
+    const [domains, setDomains] = useState(() => initialDomains(draft, startingId));
     const [branding, setBranding] = useState({
         app_name: draft?.branding?.app_name ?? '',
         primary_color: draft?.branding?.primary_color ?? defaults.primary_color,
@@ -96,7 +101,6 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
         password: '',
         password_confirmation: '',
     });
-    const [suggestion, setSuggestion] = useState(() => suggestLabel(draft?.name ?? ''));
     const [errors, setErrors] = useState(() => firstMessages(page.props.errors));
     const [validating, setValidating] = useState(false);
     const [submitting, setSubmitting] = useState(false);
@@ -106,7 +110,7 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
 
     function payloadFor(key) {
         if (key === 'details') {
-            return { step: 'details', name };
+            return { step: 'details', id, name };
         }
 
         if (key === 'domains') {
@@ -121,11 +125,12 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
             return { step: 'admin', admin };
         }
 
-        return { name, domains, branding, admin };
+        return { id, name, domains, branding, admin };
     }
 
-    function applySuggestion() {
-        const nextSuggestion = suggestLabel(name);
+    // Keep the first subdomain in step with the id until the admin edits that label.
+    function syncLabel(nextId) {
+        const previous = labelSuggestion.current;
 
         setDomains((rows) =>
             rows.map((row, rowIndex) => {
@@ -133,14 +138,30 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
                     return row;
                 }
 
-                if (row.label === '' || row.label === suggestion) {
-                    return { ...row, label: nextSuggestion };
+                if (row.label === '' || row.label === previous) {
+                    return { ...row, label: nextId };
                 }
 
                 return row;
             }),
         );
-        setSuggestion(nextSuggestion);
+        labelSuggestion.current = nextId;
+    }
+
+    function changeName(value) {
+        setName(value);
+
+        if (!idTouched) {
+            const nextId = suggestId(value);
+            setId(nextId);
+            syncLabel(nextId);
+        }
+    }
+
+    function changeId(value) {
+        setIdTouched(true);
+        setId(value);
+        syncLabel(value);
     }
 
     async function next(event) {
@@ -153,10 +174,6 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
                 route('central.tenants.create.validate'),
                 payloadFor(step.key),
             );
-
-            if (step.key === 'details') {
-                applySuggestion();
-            }
 
             if (step.key === 'domains' && branding.app_name.trim() === '') {
                 setBranding((current) => ({ ...current, app_name: name.trim() }));
@@ -242,15 +259,17 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
         details: (
             <Details
                 name={name}
-                setName={setName}
-                error={errors.name}
+                id={id}
+                onName={changeName}
+                onId={changeId}
+                nameError={errors.name}
+                idError={errors.id}
             />
         ),
         domains: (
             <Domains
                 domains={domains}
                 centralDomain={centralDomain}
-                suggestion={suggestion}
                 errors={errors}
                 updateDomain={updateDomain}
                 setPrimary={setPrimary}
@@ -275,6 +294,7 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
         review: (
             <Review
                 name={name}
+                id={id}
                 domains={domains}
                 branding={branding}
                 admin={admin}
@@ -354,21 +374,47 @@ export default function Create({ steps, centralDomain, draft, resumeStep, defaul
     );
 }
 
-function Details({ name, setName, error }) {
+function Details({ name, id, onName, onId, nameError, idError }) {
     return (
-        <div>
-            <InputLabel htmlFor="name" value="Tenant name" />
+        <div className="space-y-6">
+            <div>
+                <InputLabel htmlFor="name" value="Tenant name" />
 
-            <TextInput
-                id="name"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                className="mt-1 block w-full"
-                isFocused
-                required
-            />
+                <TextInput
+                    id="name"
+                    value={name}
+                    onChange={(event) => onName(event.target.value)}
+                    className="mt-1 block w-full"
+                    isFocused
+                    required
+                />
 
-            <InputError message={error} className="mt-2" />
+                <InputError message={nameError} className="mt-2" role="alert" />
+            </div>
+
+            <div>
+                <InputLabel htmlFor="tenant-id" value="Tenant ID" />
+
+                <TextInput
+                    id="tenant-id"
+                    value={id}
+                    onChange={(event) => onId(event.target.value)}
+                    className="mt-1 block w-full"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    aria-describedby="tenant-id-help"
+                    required
+                />
+
+                <p id="tenant-id-help" className="mt-1 text-sm text-gray-600">
+                    {
+                        "Used for the tenant's database (wl_<id>) and storage folder. It can't be changed after the tenant is created."
+                    }
+                </p>
+
+                <InputError message={idError} className="mt-2" role="alert" />
+            </div>
         </div>
     );
 }
@@ -376,7 +422,6 @@ function Details({ name, setName, error }) {
 function Domains({
     domains,
     centralDomain,
-    suggestion,
     errors,
     updateDomain,
     setPrimary,
@@ -421,7 +466,6 @@ function Domains({
                                 <TextInput
                                     id={`domain-label-${index}`}
                                     value={row.label}
-                                    placeholder={index === 0 ? suggestion : ''}
                                     onChange={(event) =>
                                         updateDomain(index, { label: event.target.value })
                                     }
@@ -659,12 +703,17 @@ function Admin({ admin, setAdmin, errors }) {
     );
 }
 
-function Review({ name, domains, branding, admin, centralDomain, passwordMissing, onEditPassword }) {
+function Review({ name, id, domains, branding, admin, centralDomain, passwordMissing, onEditPassword }) {
     return (
         <div className="space-y-4 text-sm text-gray-800">
             <div>
                 <p className="text-gray-500">Tenant name</p>
                 <p>{name}</p>
+            </div>
+
+            <div>
+                <p className="text-gray-500">Tenant ID</p>
+                <p>{id}</p>
             </div>
 
             <div>

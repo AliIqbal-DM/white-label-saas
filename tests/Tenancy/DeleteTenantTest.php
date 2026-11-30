@@ -16,7 +16,7 @@ class DeleteTenantTest extends TenantTestCase
     {
         if (isset($this->app)) {
             $this->deleteCreatedTenants();
-            DB::statement('DROP DATABASE IF EXISTS `wl_test_acme_corp`');
+            DB::statement('DROP DATABASE IF EXISTS `wl_test_acme`');
         }
 
         parent::tearDown();
@@ -25,6 +25,7 @@ class DeleteTenantTest extends TenantTestCase
     public function test_delete_requires_the_exact_name_and_drops_the_database(): void
     {
         $tenant = app(CreateTenant::class)(
+            'acme',
             'Acme Corp',
             [
                 ['domain' => 'acme.platform.test', 'is_primary' => true],
@@ -36,7 +37,7 @@ class DeleteTenantTest extends TenantTestCase
                 'password' => 'password',
             ],
         );
-        $this->tenantIds[] = 'acme_corp';
+        $this->tenantIds[] = 'acme';
 
         try {
             app(DeleteTenant::class)($tenant, 'acme corp');
@@ -45,14 +46,14 @@ class DeleteTenantTest extends TenantTestCase
             $this->assertArrayHasKey('name', $exception->errors());
         }
 
-        $this->assertNotNull(Tenant::query()->find('acme_corp'));
-        $this->assertTrue($this->databaseExists('wl_test_acme_corp'));
+        $this->assertNotNull(Tenant::query()->find('acme'));
+        $this->assertTrue($this->databaseExists('wl_test_acme'));
 
         app(DeleteTenant::class)($tenant, 'Acme Corp');
 
-        $this->assertNull(Tenant::query()->find('acme_corp'));
-        $this->assertSame(0, Domain::query()->where('tenant_id', 'acme_corp')->count());
-        $this->assertFalse($this->databaseExists('wl_test_acme_corp'));
+        $this->assertNull(Tenant::query()->find('acme'));
+        $this->assertSame(0, Domain::query()->where('tenant_id', 'acme')->count());
+        $this->assertFalse($this->databaseExists('wl_test_acme'));
     }
 
     private function databaseExists(string $database): bool

@@ -2,10 +2,10 @@
 
 namespace App\Http\Requests\Central;
 
-use App\Rules\ProducesTenantId;
 use App\Rules\TenantDomainList;
 use App\Rules\UniqueDomain;
 use App\Rules\ValidTenantDomain;
+use App\Rules\ValidTenantId;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Validation\Rule;
 
@@ -50,9 +50,14 @@ class TenantWizardRules
     /**
      * @return array<string, mixed>
      */
+    public static function idRules(): array
+    {
+        return ['bail', 'required', 'string', new ValidTenantId];
+    }
+
     public static function nameRules(): array
     {
-        return ['bail', 'required', 'string', 'max:255', new ProducesTenantId];
+        return ['bail', 'required', 'string', 'max:255'];
     }
 
     /**
@@ -92,6 +97,7 @@ class TenantWizardRules
     {
         return match ($step) {
             'details' => [
+                'id' => self::idRules(),
                 'name' => self::nameRules(),
             ],
             'domains' => [
@@ -128,6 +134,7 @@ class TenantWizardRules
     public static function attributes(): array
     {
         return [
+            'id' => 'tenant ID',
             'name' => 'name',
             'domains.*.label' => 'label',
             'domains.*.domain' => 'domain',
@@ -150,6 +157,10 @@ class TenantWizardRules
      */
     public static function prepare(array $input): array
     {
+        if (array_key_exists('id', $input)) {
+            $input['id'] = trim((string) $input['id']);
+        }
+
         if (array_key_exists('name', $input)) {
             $input['name'] = trim((string) $input['name']);
         }
@@ -220,7 +231,7 @@ class TenantWizardRules
      */
     public static function firstInvalidStep(array $keys): string
     {
-        foreach (['name' => 'details', 'domains' => 'domains', 'branding' => 'branding', 'admin' => 'admin'] as $prefix => $step) {
+        foreach (['id' => 'details', 'name' => 'details', 'domains' => 'domains', 'branding' => 'branding', 'admin' => 'admin'] as $prefix => $step) {
             foreach ($keys as $key) {
                 if ($key === $prefix || str_starts_with($key, $prefix.'.')) {
                     return $step;

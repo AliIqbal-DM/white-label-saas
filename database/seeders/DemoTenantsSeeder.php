@@ -47,6 +47,7 @@ class DemoTenantsSeeder extends Seeder
 
     /**
      * @param  array{
+     *     id: string,
      *     name: string,
      *     domains: list<array{domain: string, is_primary: bool}>,
      *     admin: array{name: string, email: string, password: string},
@@ -61,6 +62,7 @@ class DemoTenantsSeeder extends Seeder
     private function create(array $definition): void
     {
         $tenant = app(CreateTenant::class)(
+            $definition['id'],
             $definition['name'],
             $definition['domains'],
             $definition['admin'],
@@ -181,6 +183,7 @@ class DemoTenantsSeeder extends Seeder
     private function acme(): array
     {
         return [
+            'id' => 'acme',
             'name' => 'Acme',
             'domains' => [
                 ['domain' => 'acme.platform.test', 'is_primary' => true],
@@ -245,6 +248,7 @@ class DemoTenantsSeeder extends Seeder
     private function globex(): array
     {
         return [
+            'id' => 'globex',
             'name' => 'Globex',
             'domains' => [
                 ['domain' => 'globex.platform.test', 'is_primary' => true],
