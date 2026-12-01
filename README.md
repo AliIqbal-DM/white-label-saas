@@ -152,9 +152,9 @@ Support can open tenants and impersonate. Support cannot create or change a tena
 Start the queue worker first (`php artisan queue:work redis --queue=provisioning,default --timeout=300`), or a new tenant stays on "Setting up…" and the import in the last step stays on "Waiting to start."
 
 1. Open http://platform.test/login and sign in as `admin@platform.test` / `password`.
-2. Open Tenants, then New tenant. Details: name `Northwind` (the id becomes `northwind`). Domains: a subdomain `northwind`, marked primary, which is `northwind.platform.test`. Branding: app name `Northwind`, two colours, a support email. First admin: a name, `ada@northwind.test`, password `password`. Review, then Create tenant.
-3. On the tenant page, open Branding. Change the app name to `Northwind Desk` and press Save branding.
-4. Open http://northwind.platform.test/login. The page should show Northwind Desk. Sign in as `ada@northwind.test`. This person is the tenant admin. Open Users, create `Bea North` / `bea@northwind.test` / role User / password `password`. Log out. Sign in as `bea@northwind.test`. That is the user session.
+2. Open Tenants, then New tenant. Details: name `Northwind` (the id becomes `northwind`). Domains: a subdomain `northwind`, marked primary, which is `northwind.platform.test`. Branding: app name `Northwind`, two colours, a support email. First admin: a name and `ada@northwind.test`. No password is typed. Review, then Create tenant.
+3. On the tenant page, once the tenant is active, open First admin credentials, press Reveal, and copy the generated password. Then open Branding. Change the app name to `Northwind Desk` and press Save branding.
+4. Open http://northwind.platform.test/login. The page should show Northwind Desk. Sign in as `ada@northwind.test` with the revealed password. This person is the tenant owner. Open Users, create `Bea North` / `bea@northwind.test` / role User / password `password`. Log out. Sign in as `bea@northwind.test`. That is the user session.
 5. In the central browser session (it is a different host, so it is still the super admin), open the Northwind tenant and press Log in as next to Bea North. Confirm. The tenant opens with the banner "You are impersonating Bea North". Press Stop.
 6. Back on http://platform.test, open Audit log. The row names the tenant, Bea, and the super admin.
 7. As Bea, on http://northwind.platform.test, open Contacts, then Import CSV. Upload a file like this:
@@ -188,14 +188,15 @@ On a match, the bootstrappers run: the database connection switches to `wl_{tena
 
 Roles are columns (`central_admins.role`, `users.role`), not a separate permissions table. Policies are what allow or refuse a request.
 
-Central (`TenantPolicy`, `ImpersonationLogPolicy`):
+Central (`TenantPolicy`, `ImpersonationLogPolicy`, `AuditEventPolicy`):
 
 | Action | Super admin | Support |
 | --- | --- | --- |
 | List and view tenants | yes | yes |
 | Impersonate a tenant user | yes | yes |
 | Create, update, suspend, reactivate, delete, manage domains and branding | yes | no |
-| Read the audit log | yes | no |
+| Reveal or reset the first admin password | yes | no |
+| Read the audit log, including credential access | yes | no |
 
 Tenant (`UserPolicy`, `ContactPolicy`, `NotePolicy`, `ContactImportPolicy`):
 
@@ -211,7 +212,15 @@ Tenant (`UserPolicy`, `ContactPolicy`, `NotePolicy`, `ContactImportPolicy`):
 | Import a CSV | yes | yes |
 | See an import report | every import | their own |
 
-An admin cannot delete themselves, reset their own password through the user admin screen, or impersonate another admin. A second impersonation cannot start while one is active.
+An admin cannot delete themselves, reset their own password through the user admin screen, or impersonate another admin. A second impersonation cannot start while one is active. The first admin is the tenant owner. Nobody can delete the owner, change the owner's role or email, or reset the owner's password from the users screen. The owner changes that password on My account.
+
+### First admin credentials
+
+The wizard does not ask for a password. `CreateTenant` generates one (`Str::password(20)`). The demo seeder still passes `password`, so the logins above keep working, and the credentials card shows that demo password.
+
+The plain password is stored once, encrypted with `APP_KEY`, on `tenant_admin_credentials` in the central database. The queued provisioning job receives only the tenant id. A super admin reveals it from the tenant page. That reveal is written to `audit_events` before the password is returned. Copying a hidden password uses the same reveal. Support can see the email and the login URL, and cannot reveal the password.
+
+The copy is deleted the first time the owner changes their password on My account. The card then says the credentials are no longer available. A super admin can reset from that card: a new password is set on the owner, their other sessions are revoked, a new encrypted copy is stored, and the reset is audited. Rotating `APP_KEY` makes an existing copy unreadable, and the card shows the same "no longer available" message.
 
 ### Impersonation
 
