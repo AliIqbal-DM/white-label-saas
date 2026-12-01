@@ -119,6 +119,7 @@ class ProvisionTenantTest extends TenantTestCase
             $this->assertSame('Ada', $admins[0]->name);
             $this->assertSame('ada@prov.test', $admins[0]->email);
             $this->assertSame(TenantRole::Admin, $admins[0]->role);
+            $this->assertTrue($admins[0]->isOwner());
             $this->assertTrue(Hash::check($plain, $admins[0]->password));
         });
 
