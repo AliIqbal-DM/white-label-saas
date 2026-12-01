@@ -4,10 +4,10 @@ export default function Checkbox({ className = '', brand = false, ...props }) {
             {...props}
             type="checkbox"
             className={
-                'rounded border-gray-300 shadow-sm ' +
+                'rounded border-border shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-0 ' +
                 (brand
                     ? 'text-brand focus:ring-brand '
-                    : 'text-indigo-600 focus:ring-indigo-500 ') +
+                    : 'text-primary focus:ring-focus ') +
                 className
             }
         />

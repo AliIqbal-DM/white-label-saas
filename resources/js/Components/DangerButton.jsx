@@ -1,19 +1,28 @@
+import Spinner from '@/Components/Spinner';
+
+/**
+ * Destructive action. processing disables the button and shows a spinner.
+ */
 export default function DangerButton({
     className = '',
     disabled,
+    processing = false,
     children,
     ...props
 }) {
+    const busy = Boolean(disabled || processing);
+
     return (
         <button
             {...props}
             className={
-                `inline-flex items-center rounded-md border border-transparent bg-red-600 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-white transition duration-150 ease-in-out hover:bg-red-500 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 active:bg-red-700 ${
-                    disabled && 'opacity-25'
-                } ` + className
+                `inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md bg-danger px-4 py-2 text-sm font-semibold text-white transition-colors duration-200 hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 ` +
+                className
             }
-            disabled={disabled}
+            disabled={busy}
+            aria-busy={processing ? 'true' : undefined}
         >
+            {processing && <Spinner />}
             {children}
         </button>
     );
