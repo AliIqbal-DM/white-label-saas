@@ -4,13 +4,20 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
+use Stancl\Tenancy\Database\Concerns\CentralConnection;
 
 /**
  * Append-only. An update or a delete throws. Query-builder updates bypass
  * these model events, the same way they do on an impersonation log.
+ *
+ * CentralConnection: a reset reads the owner with Tenant::run(), which
+ * initializes tenancy. This row is written in that same request and has
+ * to stay on the central database.
  */
 class AuditEvent extends Model
 {
+    use CentralConnection;
+
     public const UPDATED_AT = null;
 
     protected $fillable = [
