@@ -12,6 +12,7 @@ use App\Models\CentralAdmin;
 use App\Models\Domain;
 use App\Models\ImpersonationLog;
 use App\Models\Tenant;
+use App\Models\TenantAdminCredential;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -86,6 +87,8 @@ class TenantController extends Controller
             'users' => $this->users($tenant, $search),
             'userSearch' => $search,
             'dnsTarget' => (string) config('tenancy.dns_target'),
+            // Email and whether a copy exists. Never the password.
+            'credentials' => $this->credentials($tenant),
         ]);
     }
 
@@ -137,7 +140,7 @@ class TenantController extends Controller
     }
 
     /**
-     * @return array{create: bool, update: bool, suspend: bool, reactivate: bool, retryProvisioning: bool, delete: bool, manageDomains: bool, impersonate: bool}
+     * @return array{create: bool, update: bool, suspend: bool, reactivate: bool, retryProvisioning: bool, delete: bool, manageDomains: bool, impersonate: bool, revealCredentials: bool}
      */
     private function abilities(CentralAdmin $admin, Tenant $tenant): array
     {
@@ -150,6 +153,7 @@ class TenantController extends Controller
             'delete' => $admin->can('delete', $tenant),
             'manageDomains' => $admin->can('manageDomains', $tenant),
             'impersonate' => $admin->can('impersonate', $tenant),
+            'revealCredentials' => $admin->can('revealCredentials', $tenant),
         ];
     }
 
@@ -237,6 +241,47 @@ class TenantController extends Controller
                 ])
                 ->all();
         });
+    }
+
+    /**
+     * Active tenants only. The password itself is never a page prop.
+     *
+     * @return array{available: bool, email: string|null, login_url: string|null}|null
+     */
+    private function credentials(Tenant $tenant): ?array
+    {
+        if (! $tenant->isActive()) {
+            return null;
+        }
+
+        $credential = $tenant->adminCredential;
+        $available = $credential instanceof TenantAdminCredential && $credential->isReadable();
+
+        return [
+            'available' => $available,
+            'email' => $available ? $credential->email : null,
+            'login_url' => $this->loginUrl($tenant),
+        ];
+    }
+
+    /**
+     * Scheme from APP_URL, host from the primary domain.
+     */
+    private function loginUrl(Tenant $tenant): ?string
+    {
+        $domain = $tenant->primaryDomain?->domain;
+
+        if (! is_string($domain) || $domain === '') {
+            return null;
+        }
+
+        $scheme = parse_url((string) config('app.url'), PHP_URL_SCHEME);
+
+        if (! is_string($scheme) || $scheme === '') {
+            $scheme = 'https';
+        }
+
+        return $scheme.'://'.$domain.'/login';
     }
 
     private function opensTenantDatabase(Tenant $tenant): bool

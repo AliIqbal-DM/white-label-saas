@@ -6,6 +6,7 @@ use App\Http\Controllers\Central\ImpersonationLogController;
 use App\Http\Controllers\Central\TenantBrandingController;
 use App\Http\Controllers\Central\TenantController;
 use App\Http\Controllers\Central\TenantCreateController;
+use App\Http\Controllers\Central\TenantCredentialController;
 use App\Http\Controllers\Central\TenantDomainController;
 use App\Http\Controllers\Central\TenantProvisioningController;
 use App\Http\Controllers\Central\TenantStatusController;
@@ -79,6 +80,9 @@ foreach (config('tenancy.central_domains') as $domain) {
 
                 Route::post('tenants/{tenant}/users/{user}/impersonate', [TenantUserImpersonationController::class, 'store'])
                     ->name('tenants.users.impersonate');
+
+                Route::post('tenants/{tenant}/credentials/reveal', [TenantCredentialController::class, 'reveal'])
+                    ->name('tenants.credentials.reveal');
 
                 Route::get('tenants/{tenant}', [TenantController::class, 'show'])->name('tenants.show');
             });

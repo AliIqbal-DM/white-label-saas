@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Enums\CentralRole;
 use App\Models\CentralAdmin;
 use App\Models\Tenant;
+use App\Models\TenantAdminCredential;
 
 /**
  * Central admins are the only users who can reach these abilities.
@@ -52,6 +53,13 @@ class TenantPolicy
         return $this->isSuperAdmin($admin) && $tenant->isFailed();
     }
 
+    public function revealCredentials(CentralAdmin $admin, Tenant $tenant): bool
+    {
+        return $this->isSuperAdmin($admin)
+            && $tenant->isActive()
+            && $this->credentialAvailable($tenant);
+    }
+
     public function delete(CentralAdmin $admin, Tenant $tenant): bool
     {
         return $this->isSuperAdmin($admin);
@@ -70,5 +78,16 @@ class TenantPolicy
     private function isSuperAdmin(CentralAdmin $admin): bool
     {
         return $admin->role === CentralRole::SuperAdmin;
+    }
+
+    /**
+     * Missing and undecryptable copies are both unavailable. A changed
+     * APP_KEY throws on decrypt and must not become a 500 on this page.
+     */
+    private function credentialAvailable(Tenant $tenant): bool
+    {
+        $credential = $tenant->adminCredential;
+
+        return $credential instanceof TenantAdminCredential && $credential->isReadable();
     }
 }
