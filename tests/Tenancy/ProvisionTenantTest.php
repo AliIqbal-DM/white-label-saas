@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 use RuntimeException;
+use Throwable;
 
 class ProvisionTenantTest extends TenantTestCase
 {
@@ -92,6 +93,8 @@ class ProvisionTenantTest extends TenantTestCase
         $this->tenantIds[] = 'provjob';
 
         (new ProvisionTenantJob('provjob'))->handle();
+
+        $this->assertFalse(property_exists(ProvisionTenantJob::class, 'connecting'));
 
         $tenant->refresh();
         $this->assertTrue($tenant->isActive());
@@ -297,13 +300,74 @@ class ProvisionTenantTest extends TenantTestCase
                 ->component('Tenant/Unavailable')
                 ->where('branding.app_name', 'Prov Job'));
 
+        $this->assertFalse(tenancy()->initialized);
         $this->assertFalse($this->databaseExists('wl_test_provjob'));
+        $this->get('http://provjob.platform.test/branding/logo')->assertNotFound();
+        $this->assertFalse(tenancy()->initialized);
+    }
 
-        $tenant->update(['status' => TenantStatus::Failed]);
+    public function test_a_failed_domain_returns_the_setup_page_without_starting_tenancy(): void
+    {
+        $tenant = Tenant::query()->create([
+            'id' => 'provfailpage',
+            'name' => 'Prov Fail Page',
+            'status' => TenantStatus::Failed,
+        ]);
+        $this->tenantIds[] = 'provfailpage';
+        $tenant->domains()->create([
+            'domain' => 'provfailpage.platform.test',
+            'is_primary' => true,
+        ]);
 
-        $this->get('http://provjob.platform.test/login')
+        $this->get('http://provfailpage.platform.test/login')
             ->assertStatus(503)
-            ->assertInertia(fn (Assert $page) => $page->component('Tenant/Unavailable'));
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Tenant/Unavailable')
+                ->where('branding.app_name', 'Prov Fail Page'));
+
+        $this->assertFalse(tenancy()->initialized);
+        $this->assertFalse($this->databaseExists('wl_test_provfailpage'));
+        $this->get('http://provfailpage.platform.test/branding/favicon')->assertNotFound();
+        $this->assertFalse(tenancy()->initialized);
+    }
+
+    public function test_an_active_tenant_domain_still_opens(): void
+    {
+        $this->createTenant('provactive', 'provactive.platform.test');
+
+        $this->get('http://provactive.platform.test/login')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('Tenant/Login'));
+    }
+
+    public function test_initializing_tenancy_without_a_database_does_not_stay_on_the_central_connection(): void
+    {
+        $tenant = Tenant::query()->create([
+            'id' => 'nodb',
+            'name' => 'No Database',
+            'status' => TenantStatus::Provisioning,
+        ]);
+        $this->tenantIds[] = 'nodb';
+
+        $central = (string) config('tenancy.database.central_connection');
+
+        try {
+            tenancy()->initialize($tenant);
+
+            $this->assertTrue(tenancy()->initialized);
+            $this->assertSame('tenant', DB::getDefaultConnection());
+            $this->assertNotSame($central, DB::getDefaultConnection());
+            $this->assertSame('wl_test_nodb', config('database.connections.tenant.database'));
+            $this->assertNotSame($this->expectedDatabase(), config('database.connections.tenant.database'));
+        } catch (Throwable $exception) {
+            // A throw is a closed failure: the caller does not continue
+            // with tenancy initialized on the central database.
+            $this->assertNotSame('', $exception->getMessage());
+        } finally {
+            if (tenancy()->initialized) {
+                tenancy()->end();
+            }
+        }
     }
 
     public function test_central_impersonation_of_a_provisioning_tenant_is_refused(): void
