@@ -7,6 +7,7 @@ use App\Enums\ImpersonationEndReason;
 use App\Enums\ImpersonatorType;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use LogicException;
 use Stancl\Tenancy\Database\Concerns\CentralConnection;
 
@@ -35,6 +36,12 @@ class ImpersonationLog extends Model
         'impersonator_id',
         'impersonator_name',
         'impersonator_email',
+        'real_actor_type',
+        'real_actor_id',
+        'real_actor_name',
+        'real_actor_email',
+        'parent_log_id',
+        'depth',
         'target_user_id',
         'target_name',
         'target_email',
@@ -52,6 +59,10 @@ class ImpersonationLog extends Model
             'context' => ImpersonationContext::class,
             'impersonator_type' => ImpersonatorType::class,
             'impersonator_id' => 'integer',
+            'real_actor_type' => ImpersonatorType::class,
+            'real_actor_id' => 'integer',
+            'parent_log_id' => 'integer',
+            'depth' => 'integer',
             'started_at' => 'datetime',
             'ended_at' => 'datetime',
             'ended_reason' => ImpersonationEndReason::class,
@@ -75,6 +86,16 @@ class ImpersonationLog extends Model
         static::deleting(function (): void {
             throw new LogicException('An impersonation log cannot be deleted.');
         });
+    }
+
+    /**
+     * The hop this one was started under. Null for the first hop.
+     *
+     * @return BelongsTo<ImpersonationLog, $this>
+     */
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'parent_log_id');
     }
 
     /**

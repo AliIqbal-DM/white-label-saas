@@ -18,7 +18,7 @@ class RecordImpersonationStarted
 {
     public function handle(ImpersonationStarted $event): void
     {
-        $current = Impersonation::current() ?? [];
+        $current = Impersonation::top() ?? [];
         $user = Auth::guard('tenant')->user();
 
         if (! $user instanceof User) {
@@ -32,6 +32,25 @@ class RecordImpersonationStarted
             throw new RuntimeException('The impersonator snapshot is missing.');
         }
 
+        $actor = Impersonation::realActor();
+        $actorName = $actor['name'] ?? null;
+        $actorEmail = $actor['email'] ?? null;
+
+        if (! is_string($actorName) || $actorName === '' || ! is_string($actorEmail) || $actorEmail === '') {
+            throw new RuntimeException('The real actor snapshot is missing.');
+        }
+
+        $depth = max(1, Impersonation::depth());
+        $parentId = null;
+
+        if ($depth > 1) {
+            $parentId = $this->auditId(Impersonation::root()['audit_log_id'] ?? null);
+
+            if ($parentId === null) {
+                throw new RuntimeException('The parent impersonation has no audit row.');
+            }
+        }
+
         $role = $user->role;
         $tenant = tenant();
 
@@ -43,6 +62,12 @@ class RecordImpersonationStarted
             'impersonator_id' => $event->impersonatorId,
             'impersonator_name' => $name,
             'impersonator_email' => $email,
+            'real_actor_type' => $actor['type'] ?? null,
+            'real_actor_id' => $actor['id'] ?? null,
+            'real_actor_name' => $actorName,
+            'real_actor_email' => $actorEmail,
+            'parent_log_id' => $parentId,
+            'depth' => $depth,
             'target_user_id' => (string) $user->getKey(),
             'target_name' => (string) $user->name,
             'target_email' => (string) $user->email,
@@ -53,6 +78,19 @@ class RecordImpersonationStarted
         ]);
 
         Impersonation::attachAuditLog((int) $log->getKey());
+    }
+
+    private function auditId(mixed $id): ?int
+    {
+        if (is_int($id)) {
+            return $id;
+        }
+
+        if (is_string($id) && ctype_digit($id)) {
+            return (int) $id;
+        }
+
+        return null;
     }
 
     /**
