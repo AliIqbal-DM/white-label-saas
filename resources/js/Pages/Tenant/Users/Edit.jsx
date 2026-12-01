@@ -5,7 +5,7 @@ import Modal from '@/Components/Modal';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
-import TenantLayout from '@/Layouts/TenantLayout';
+import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
@@ -43,7 +43,7 @@ export default function Edit({
     const saveProfile = (event) => {
         event.preventDefault();
 
-        profile.put(route('tenant.users.update', user.id), {
+        profile.put(route('tenant.admin.users.update', user.id), {
             preserveState: 'errors',
         });
     };
@@ -51,7 +51,7 @@ export default function Edit({
     const savePassword = (event) => {
         event.preventDefault();
 
-        password.put(route('tenant.users.password', user.id), {
+        password.put(route('tenant.admin.users.password', user.id), {
             preserveScroll: true,
             onSuccess: () => password.reset(),
         });
@@ -60,17 +60,17 @@ export default function Edit({
     const destroy = (event) => {
         event.preventDefault();
 
-        remove.delete(route('tenant.users.destroy', user.id));
+        remove.delete(route('tenant.admin.users.destroy', user.id));
     };
 
     const confirmLoginAs = (event) => {
         event.preventDefault();
 
-        impersonate.post(route('tenant.users.impersonate', user.id));
+        impersonate.post(route('tenant.admin.users.impersonate', user.id));
     };
 
     return (
-        <TenantLayout>
+        <AdminLayout>
             <Head title={`Edit ${user.name}`} />
 
             <div className="py-8">
@@ -184,7 +184,7 @@ export default function Edit({
                             </PrimaryButton>
 
                             <Link
-                                href={route('tenant.users.index')}
+                                href={route('tenant.admin.users.index')}
                                 className="text-sm text-gray-600 hover:text-gray-900"
                             >
                                 Back to users
@@ -275,7 +275,7 @@ export default function Edit({
                                 <p className="mt-2 text-sm text-gray-600">
                                     Change your password on{' '}
                                     <Link
-                                        href={route('tenant.account.edit')}
+                                        href={route('tenant.admin.account.edit')}
                                         className="font-medium text-brand hover:text-accent"
                                     >
                                         My account
@@ -360,6 +360,6 @@ export default function Edit({
                     </div>
                 </form>
             </Modal>
-        </TenantLayout>
+        </AdminLayout>
     );
 }

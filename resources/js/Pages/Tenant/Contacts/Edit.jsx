@@ -1,10 +1,10 @@
 import ContactForm from '@/Pages/Tenant/Contacts/ContactForm';
-import TenantLayout from '@/Layouts/TenantLayout';
+import AreaLayout from '@/Layouts/AreaLayout';
 import { Head } from '@inertiajs/react';
 
 export default function Edit({ contact, tags, canDelete }) {
     return (
-        <TenantLayout>
+        <AreaLayout>
             <Head title={`Edit ${contact.name}`} />
 
             <div className="py-8">
@@ -16,6 +16,6 @@ export default function Edit({ contact, tags, canDelete }) {
                     />
                 </div>
             </div>
-        </TenantLayout>
+        </AreaLayout>
     );
 }

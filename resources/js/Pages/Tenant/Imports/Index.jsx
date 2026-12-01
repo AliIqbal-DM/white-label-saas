@@ -1,4 +1,5 @@
-import TenantLayout from '@/Layouts/TenantLayout';
+import AreaLayout from '@/Layouts/AreaLayout';
+import { useAreaRoute } from '@/lib/areaRoute';
 import { Head, Link } from '@inertiajs/react';
 
 const tones = {
@@ -9,8 +10,9 @@ const tones = {
 };
 
 export default function Index({ imports }) {
+    const areaRoute = useAreaRoute();
     return (
-        <TenantLayout>
+        <AreaLayout>
             <Head title="Imports" />
 
             <div className="py-8">
@@ -21,7 +23,7 @@ export default function Index({ imports }) {
                         </h1>
 
                         <Link
-                            href={route('tenant.imports.create')}
+                            href={areaRoute('imports.create')}
                             className="inline-flex items-center rounded-md bg-brand px-4 py-2 text-xs font-semibold uppercase tracking-widest text-brand-contrast hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2"
                         >
                             Import CSV
@@ -57,7 +59,7 @@ export default function Index({ imports }) {
                                         <tr key={item.id}>
                                             <td className="px-6 py-4 font-medium text-gray-900">
                                                 <Link
-                                                    href={route('tenant.imports.show', item.id)}
+                                                    href={areaRoute('imports.show', item.id)}
                                                     className="text-brand hover:text-accent"
                                                 >
                                                     {item.original_filename}
@@ -96,7 +98,7 @@ export default function Index({ imports }) {
                     </div>
                 </div>
             </div>
-        </TenantLayout>
+        </AreaLayout>
     );
 }
 

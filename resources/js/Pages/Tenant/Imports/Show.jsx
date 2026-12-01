@@ -1,4 +1,5 @@
-import TenantLayout from '@/Layouts/TenantLayout';
+import AreaLayout from '@/Layouts/AreaLayout';
+import { useAreaRoute } from '@/lib/areaRoute';
 import { Head, Link, router } from '@inertiajs/react';
 import { useEffect } from 'react';
 
@@ -10,6 +11,7 @@ const tones = {
 };
 
 export default function Show({ contactImport }) {
+    const areaRoute = useAreaRoute();
     useEffect(() => {
         if (!contactImport.running) {
             return undefined;
@@ -28,7 +30,7 @@ export default function Show({ contactImport }) {
     }, [contactImport.running]);
 
     return (
-        <TenantLayout>
+        <AreaLayout>
             <Head title="Import contacts" />
 
             <div className="py-8">
@@ -74,7 +76,7 @@ export default function Show({ contactImport }) {
                         </dl>
 
                         <Link
-                            href={route('tenant.contacts.index')}
+                            href={areaRoute('contacts.index')}
                             className="inline-flex text-sm font-medium text-brand hover:text-accent"
                         >
                             Back to contacts
@@ -126,7 +128,7 @@ export default function Show({ contactImport }) {
                     )}
                 </div>
             </div>
-        </TenantLayout>
+        </AreaLayout>
     );
 }
 

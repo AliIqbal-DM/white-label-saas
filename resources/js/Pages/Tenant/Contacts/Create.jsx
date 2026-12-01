@@ -1,10 +1,10 @@
 import ContactForm from '@/Pages/Tenant/Contacts/ContactForm';
-import TenantLayout from '@/Layouts/TenantLayout';
+import AreaLayout from '@/Layouts/AreaLayout';
 import { Head } from '@inertiajs/react';
 
 export default function Create({ tags }) {
     return (
-        <TenantLayout>
+        <AreaLayout>
             <Head title="New contact" />
 
             <div className="py-8">
@@ -12,6 +12,6 @@ export default function Create({ tags }) {
                     <ContactForm tags={tags} />
                 </div>
             </div>
-        </TenantLayout>
+        </AreaLayout>
     );
 }

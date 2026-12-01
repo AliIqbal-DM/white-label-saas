@@ -2,11 +2,13 @@ import DangerButton from '@/Components/DangerButton';
 import Modal from '@/Components/Modal';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
-import TenantLayout from '@/Layouts/TenantLayout';
+import AreaLayout from '@/Layouts/AreaLayout';
+import { useAreaRoute } from '@/lib/areaRoute';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
 export default function Index({ contacts, filters, tags }) {
+    const areaRoute = useAreaRoute();
     const { data, setData, get, processing } = useForm({
         q: filters.q ?? '',
         tag: filters.tag ?? '',
@@ -16,7 +18,7 @@ export default function Index({ contacts, filters, tags }) {
 
     const visit = (tag = data.tag) => {
         router.get(
-            route('tenant.contacts.index'),
+            areaRoute('contacts.index'),
             { q: data.q, tag },
             { preserveState: true, replace: true },
         );
@@ -25,7 +27,7 @@ export default function Index({ contacts, filters, tags }) {
     const submit = (event) => {
         event.preventDefault();
 
-        get(route('tenant.contacts.index'), {
+        get(areaRoute('contacts.index'), {
             preserveState: true,
             replace: true,
         });
@@ -34,14 +36,14 @@ export default function Index({ contacts, filters, tags }) {
     const destroy = (event) => {
         event.preventDefault();
 
-        remove.delete(route('tenant.contacts.destroy', deleting.id), {
+        remove.delete(areaRoute('contacts.destroy', deleting.id), {
             preserveScroll: true,
             onFinish: () => setDeleting(null),
         });
     };
 
     return (
-        <TenantLayout>
+        <AreaLayout>
             <Head title="Contacts" />
 
             <div className="py-8">
@@ -53,14 +55,14 @@ export default function Index({ contacts, filters, tags }) {
 
                         <div className="flex items-center gap-3">
                             <Link
-                                href={route('tenant.imports.create')}
+                                href={areaRoute('imports.create')}
                                 className="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-widest text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2"
                             >
                                 Import CSV
                             </Link>
 
                             <Link
-                                href={route('tenant.contacts.create')}
+                                href={areaRoute('contacts.create')}
                                 className="inline-flex items-center rounded-md bg-brand px-4 py-2 text-xs font-semibold uppercase tracking-widest text-brand-contrast hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2"
                             >
                                 New contact
@@ -139,8 +141,8 @@ export default function Index({ contacts, filters, tags }) {
                                         <tr key={contact.id}>
                                             <td className="px-6 py-4 font-medium text-gray-900">
                                                 <Link
-                                                    href={route(
-                                                        'tenant.contacts.show',
+                                                    href={areaRoute(
+                                                        'contacts.show',
                                                         contact.id,
                                                     )}
                                                     className="text-brand hover:text-accent"
@@ -182,8 +184,8 @@ export default function Index({ contacts, filters, tags }) {
                                             <td className="space-x-3 px-6 py-4">
                                                 {contact.canUpdate && (
                                                     <Link
-                                                        href={route(
-                                                            'tenant.contacts.edit',
+                                                        href={areaRoute(
+                                                            'contacts.edit',
                                                             contact.id,
                                                         )}
                                                         className="text-brand hover:text-accent"
@@ -235,7 +237,7 @@ export default function Index({ contacts, filters, tags }) {
                     </div>
                 </form>
             </Modal>
-        </TenantLayout>
+        </AreaLayout>
     );
 }
 
