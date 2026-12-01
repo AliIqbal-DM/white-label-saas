@@ -65,6 +65,13 @@ class CreateTenant
             ];
             $tenant->save();
 
+            // The encrypted cast is the only place the plain password is
+            // written. It is not logged, flashed, or put on the queued job.
+            $tenant->adminCredential()->create([
+                'email' => $admin['email'],
+                'password' => $password,
+            ]);
+
             return $tenant;
         });
 

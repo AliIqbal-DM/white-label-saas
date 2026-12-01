@@ -66,7 +66,8 @@ class DemoTenantsSeeder extends Seeder
         // has to be ready before the users and contacts below are inserted,
         // and db:seed does not wait for a worker.
         // The wizard never passes a password. Demo tenants do, so the
-        // README logins keep working.
+        // README logins keep working. The credentials card shows that
+        // same password, which is fine for demo data.
         $tenant = app(CreateTenant::class)(
             $definition['id'],
             $definition['name'],

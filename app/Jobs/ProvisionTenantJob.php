@@ -141,14 +141,14 @@ class ProvisionTenantJob implements ShouldQueue
         $email = (string) ($provisioning['admin_email'] ?? '');
         $password = (string) ($provisioning['admin_password'] ?? '');
 
-        $tenant->run(function () use ($name, $email, $password) {
+        $userId = $tenant->run(function () use ($name, $email, $password) {
             $existing = User::query()->where('email', $email)->first();
 
             if ($existing instanceof User) {
                 $existing->is_owner = true;
                 $existing->save();
 
-                return;
+                return $existing->getKey();
             }
 
             $user = new User;
@@ -161,7 +161,18 @@ class ProvisionTenantJob implements ShouldQueue
             $user->role = TenantRole::Admin;
             $user->is_owner = true;
             $user->save();
+
+            return $user->getKey();
         });
+
+        // The credential row is central. This runs after tenancy has ended,
+        // and records which tenant user the generated password belongs to.
+        $credential = $tenant->adminCredential;
+
+        if ($credential !== null) {
+            $credential->user_id = (string) $userId;
+            $credential->save();
+        }
     }
 
     /**
