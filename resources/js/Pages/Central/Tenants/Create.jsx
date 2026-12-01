@@ -99,8 +99,6 @@ export default function Create({ steps, centralDomain, dnsTarget, draft, resumeS
     const [admin, setAdmin] = useState({
         name: draft?.admin?.name ?? '',
         email: draft?.admin?.email ?? '',
-        password: '',
-        password_confirmation: '',
     });
     const [brandingSkipped, setBrandingSkipped] = useState(
         () => draft != null && draft.branding == null,
@@ -246,9 +244,6 @@ export default function Create({ steps, centralDomain, dnsTarget, draft, resumeS
         setErrors({});
 
         router.post(route('central.tenants.store'), payloadFor('store'), {
-            // Keep the password in memory when the server rejects a step.
-            // A provisioning failure has no validation errors, so the page
-            // remounts from the draft, which does not include the password.
             preserveState: (nextPage) =>
                 Object.keys(nextPage.props.errors ?? {}).length > 0,
             onStart: () => setSubmitting(true),
@@ -345,7 +340,6 @@ export default function Create({ steps, centralDomain, dnsTarget, draft, resumeS
                 admin={admin}
                 centralDomain={centralDomain}
                 brandingSkipped={brandingSkipped}
-                passwordMissing={admin.password === ''}
                 onEdit={setStepKey}
             />
         ),
@@ -401,7 +395,7 @@ export default function Create({ steps, centralDomain, dnsTarget, draft, resumeS
                             )}
 
                             {step.key === 'review' ? (
-                                <PrimaryButton disabled={submitting || admin.password === ''}>
+                                <PrimaryButton disabled={submitting}>
                                     Create tenant
                                 </PrimaryButton>
                             ) : (
@@ -739,45 +733,14 @@ function Admin({ admin, setAdmin, errors }) {
                 <InputError message={errors['admin.email']} className="mt-2" role="alert" />
             </div>
 
-            <div>
-                <InputLabel htmlFor="admin-password" value="Password" />
-
-                <TextInput
-                    id="admin-password"
-                    type="password"
-                    value={admin.password}
-                    onChange={(event) => update('password', event.target.value)}
-                    className="mt-1 block w-full"
-                    autoComplete="new-password"
-                    required
-                />
-
-                <InputError message={errors['admin.password']} className="mt-2" role="alert" />
-            </div>
-
-            <div>
-                <InputLabel
-                    htmlFor="admin-password-confirmation"
-                    value="Confirm password"
-                />
-
-                <TextInput
-                    id="admin-password-confirmation"
-                    type="password"
-                    value={admin.password_confirmation}
-                    onChange={(event) =>
-                        update('password_confirmation', event.target.value)
-                    }
-                    className="mt-1 block w-full"
-                    autoComplete="new-password"
-                    required
-                />
-            </div>
+            <p className="text-sm text-gray-600">
+                A strong password will be generated. You can reveal it on the tenant page once the tenant is active.
+            </p>
         </div>
     );
 }
 
-function Review({ name, id, domains, branding, brandingSkipped, admin, centralDomain, passwordMissing, onEdit }) {
+function Review({ name, id, domains, branding, brandingSkipped, admin, centralDomain, onEdit }) {
     return (
         <div className="space-y-4 text-sm text-gray-800">
             <ReviewSection title="Details" onEdit={() => onEdit('details')}>
@@ -803,20 +766,10 @@ function Review({ name, id, domains, branding, brandingSkipped, admin, centralDo
             <ReviewSection title="First admin" onEdit={() => onEdit('admin')}>
                 <p>{admin.name}</p>
                 <p className="break-all">{admin.email}</p>
+                <p className="text-gray-600">
+                    A strong password will be generated. You can reveal it on the tenant page once the tenant is active.
+                </p>
             </ReviewSection>
-
-            {passwordMissing && (
-                <div className="rounded-md bg-yellow-50 p-4 text-yellow-800" role="status">
-                    <p>The password was not kept. Enter it again before creating the tenant.</p>
-                    <button
-                        type="button"
-                        onClick={() => onEdit('admin')}
-                        className="mt-2 cursor-pointer text-sm font-medium text-yellow-900 underline transition-colors duration-200 hover:text-yellow-950"
-                    >
-                        Enter password
-                    </button>
-                </div>
-            )}
 
             <ReviewSection title="Branding" onEdit={() => onEdit('branding')}>
                 {brandingSkipped ? (

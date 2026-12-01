@@ -36,8 +36,8 @@ class TenantCreateController extends Controller
     }
 
     /**
-     * Check one step. The password is validated and then discarded: it is
-     * not written to the session, a redirect, or the log.
+     * Check one step. A password in the body is not a field of this step,
+     * so it is ignored and not written to the session, a redirect, or the log.
      */
     public function validateStep(ValidateTenantStepRequest $request): Response
     {

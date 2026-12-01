@@ -11,6 +11,7 @@ use App\Rules\ValidTenantDomain;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 /**
  * Provision a tenant. Each operation in this folder is one step, so the
@@ -22,10 +23,11 @@ class CreateTenant
 
     /**
      * @param  list<array{domain: string, is_primary: bool}>  $domains
-     * @param  array{name: string, email: string, password: string}  $admin
+     * @param  array{name: string, email: string}  $admin
      * @param  array{app_name?: string, primary_color?: string, accent_color?: string, support_email?: string|null}|null  $branding
+     * @param  ?string  $password  The wizard never passes this. The demo seeder and tests do, so a known password can still be used.
      */
-    public function __invoke(string $id, string $name, array $domains, array $admin, ?array $branding = null, bool $queue = true): Tenant
+    public function __invoke(string $id, string $name, array $domains, array $admin, ?array $branding = null, bool $queue = true, ?string $password = null): Tenant
     {
         // The caller chooses the id. It is not derived from the name, because
         // the id names the database and cannot be changed later.
@@ -33,12 +35,17 @@ class CreateTenant
         $name = trim($name);
         $domains = $this->normalizeDomains($domains);
         $branding = $branding === null ? null : SaveBrandingRequest::normalize($branding);
+        unset($admin['password'], $admin['password_confirmation']);
 
         $this->validate($id, $name, $domains, $admin, $branding);
 
+        // Only the hash is stored below. The plain password is not logged,
+        // flashed, or put on the queued job (that job receives the tenant id).
+        $password ??= Str::password(20);
+
         // This transaction is possible now because CREATE DATABASE no longer
         // happens in the request (MySQL commits DDL immediately).
-        $tenant = DB::transaction(function () use ($id, $name, $domains, $admin, $branding) {
+        $tenant = DB::transaction(function () use ($id, $name, $domains, $admin, $branding, $password) {
             $tenant = Tenant::create([
                 'id' => $id,
                 'name' => $name,
@@ -50,14 +57,10 @@ class CreateTenant
                 $this->insertDomain($tenant, $domain['domain'], $domain['is_primary']);
             }
 
-            // The wizard hashes the password before it calls this action.
-            // The seeder still passes the demo password. A value that is
-            // not already a hash is hashed here. The queued job is given
-            // the tenant id only.
             $tenant->provisioning = [
                 'admin_name' => $admin['name'],
                 'admin_email' => $admin['email'],
-                'admin_password' => $this->passwordHash($admin['password']),
+                'admin_password' => Hash::make($password),
                 'branding' => $branding,
             ];
             $tenant->save();
@@ -115,7 +118,7 @@ class CreateTenant
             'domains' => TenantWizardRules::domainListRules(),
             'domains.*.domain' => TenantWizardRules::hostnameRules(),
             'domains.*.is_primary' => ['required', 'boolean'],
-            ...TenantWizardRules::adminRules(false),
+            ...TenantWizardRules::adminRules(),
         ];
 
         if ($branding !== null) {
@@ -128,14 +131,5 @@ class CreateTenant
         }
 
         Validator::make($input, $rules, [], TenantWizardRules::attributes())->validate();
-    }
-
-    private function passwordHash(string $password): string
-    {
-        if (Hash::isHashed($password)) {
-            return $password;
-        }
-
-        return Hash::make($password);
     }
 }

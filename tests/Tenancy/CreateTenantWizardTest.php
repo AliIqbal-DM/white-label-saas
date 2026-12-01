@@ -8,6 +8,7 @@ use App\Models\CentralAdmin;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use RuntimeException;
 
@@ -292,7 +293,7 @@ class CreateTenantWizardTest extends TenantTestCase
             ->assertJsonValidationErrors(['domains' => 'A tenant needs exactly one primary domain.']);
     }
 
-    public function test_the_first_admin_is_accepted_when_the_password_is_confirmed(): void
+    public function test_the_first_admin_step_accepts_a_name_and_email(): void
     {
         $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
             ->postJson(route('central.tenants.create.validate'), [
@@ -300,13 +301,9 @@ class CreateTenantWizardTest extends TenantTestCase
                 'admin' => [
                     'name' => 'Ada',
                     'email' => 'ada@acme.test',
-                    'password' => 'wizard-secret-password',
-                    'password_confirmation' => 'wizard-secret-password',
                 ],
             ])
             ->assertNoContent();
-
-        $this->assertStringNotContainsString('wizard-secret-password', json_encode(session()->all()));
     }
 
     public function test_the_first_admin_rejects_an_invalid_email(): void
@@ -341,7 +338,7 @@ class CreateTenantWizardTest extends TenantTestCase
             ->assertJsonValidationErrors(['admin.name' => 'The name field is required.']);
     }
 
-    public function test_the_first_admin_rejects_a_password_that_does_not_match(): void
+    public function test_the_first_admin_step_ignores_a_password(): void
     {
         $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
             ->postJson(route('central.tenants.create.validate'), [
@@ -353,13 +350,13 @@ class CreateTenantWizardTest extends TenantTestCase
                     'password_confirmation' => 'different',
                 ],
             ])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['admin.password' => 'The password field confirmation does not match.']);
+            ->assertNoContent();
 
+        $this->assertArrayNotHasKey('admin.password', TenantWizardRules::adminRules());
         $this->assertStringNotContainsString('wizard-secret-password', json_encode(session()->all()));
     }
 
-    public function test_a_super_admin_creates_a_tenant_and_its_admin_can_log_in(): void
+    public function test_a_super_admin_creates_a_tenant_and_the_admin_password_is_generated(): void
     {
         $this->tenantIds[] = 'acme-desk';
 
@@ -382,10 +379,13 @@ class CreateTenantWizardTest extends TenantTestCase
         $this->assertTrue($tenant->primaryDomain->is_primary);
         $this->assertFalse($tenant->domains->firstWhere('domain', 'acme.example.com')->is_primary);
 
-        $this->post('http://acme.platform.test/login', [
-            'email' => 'ada@acme.test',
-            'password' => 'password',
-        ])->assertRedirect(route('tenant.dashboard'));
+        $tenant->run(function () {
+            $admin = User::query()->where('email', 'ada@acme.test')->first();
+
+            $this->assertNotNull($admin);
+            $this->assertTrue(Hash::isHashed($admin->password));
+            $this->assertFalse(Hash::check('password', $admin->password));
+        });
     }
 
     public function test_a_failed_provisioning_keeps_the_tenant_and_hides_the_password(): void

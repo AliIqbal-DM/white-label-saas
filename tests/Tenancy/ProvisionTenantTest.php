@@ -72,7 +72,8 @@ class ProvisionTenantTest extends TenantTestCase
         $this->assertIsArray($stored);
         $this->assertSame('Ada', $stored['admin_name']);
         $this->assertSame('ada@prov.test', $stored['admin_email']);
-        $this->assertTrue(Hash::check($plain, $stored['admin_password']));
+        $this->assertTrue(Hash::isHashed($stored['admin_password']));
+        $this->assertFalse(Hash::check($plain, $stored['admin_password']));
         $this->assertStringNotContainsString($plain, (string) json_encode($stored));
         $this->assertSame('Prov Desk', $stored['branding']['app_name']);
 
@@ -454,7 +455,6 @@ class ProvisionTenantTest extends TenantTestCase
             [
                 'name' => 'Ada',
                 'email' => 'ada@prov.test',
-                'password' => $password,
             ],
             [
                 'app_name' => 'Prov Desk',
@@ -463,6 +463,7 @@ class ProvisionTenantTest extends TenantTestCase
                 'support_email' => 'help@prov.test',
             ],
             false,
+            $password,
         );
     }
 
