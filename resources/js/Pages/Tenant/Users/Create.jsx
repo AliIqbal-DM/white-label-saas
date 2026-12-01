@@ -2,7 +2,7 @@ import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
-import TenantLayout from '@/Layouts/TenantLayout';
+import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
 
 export default function Create({ roles }) {
@@ -17,11 +17,11 @@ export default function Create({ roles }) {
     const submit = (event) => {
         event.preventDefault();
 
-        post(route('tenant.users.store'));
+        post(route('tenant.admin.users.store'));
     };
 
     return (
-        <TenantLayout>
+        <AdminLayout>
             <Head title="New user" />
 
             <div className="py-8">
@@ -137,7 +137,7 @@ export default function Create({ roles }) {
                             </PrimaryButton>
 
                             <Link
-                                href={route('tenant.users.index')}
+                                href={route('tenant.admin.users.index')}
                                 className="text-sm text-gray-600 hover:text-gray-900"
                             >
                                 Cancel
@@ -146,6 +146,6 @@ export default function Create({ roles }) {
                     </form>
                 </div>
             </div>
-        </TenantLayout>
+        </AdminLayout>
     );
 }

@@ -1,10 +1,12 @@
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
-import TenantLayout from '@/Layouts/TenantLayout';
+import AreaLayout from '@/Layouts/AreaLayout';
+import { useAreaRoute } from '@/lib/areaRoute';
 import { Head, Link, useForm } from '@inertiajs/react';
 
 export default function Create() {
+    const areaRoute = useAreaRoute();
     const form = useForm({
         file: null,
     });
@@ -12,13 +14,13 @@ export default function Create() {
     const submit = (event) => {
         event.preventDefault();
 
-        form.post(route('tenant.imports.store'), {
+        form.post(areaRoute('imports.store'), {
             forceFormData: true,
         });
     };
 
     return (
-        <TenantLayout>
+        <AreaLayout>
             <Head title="Import contacts" />
 
             <div className="py-8">
@@ -33,7 +35,7 @@ export default function Create() {
                             </h1>
 
                             <Link
-                                href={route('tenant.imports.index')}
+                                href={areaRoute('imports.index')}
                                 className="text-sm font-medium text-brand hover:text-accent"
                             >
                                 Recent imports
@@ -62,7 +64,7 @@ export default function Create() {
                                 when it is invalid, or when that email is already yours.
                             </p>
                             <a
-                                href={route('tenant.imports.sample')}
+                                href={areaRoute('imports.sample')}
                                 className="inline-flex font-medium text-brand hover:text-accent"
                             >
                                 Download a sample CSV
@@ -85,7 +87,7 @@ export default function Create() {
 
                         <div className="flex items-center justify-between gap-3">
                             <Link
-                                href={route('tenant.contacts.index')}
+                                href={areaRoute('contacts.index')}
                                 className="text-sm font-medium text-brand hover:text-accent"
                             >
                                 Back to contacts
@@ -98,6 +100,6 @@ export default function Create() {
                     </form>
                 </div>
             </div>
-        </TenantLayout>
+        </AreaLayout>
     );
 }

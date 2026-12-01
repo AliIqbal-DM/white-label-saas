@@ -31,15 +31,16 @@ class TenantContactDashboardTest extends TenantTestCase
 
         $this->login('acme.platform.test', 'cam@acme.test');
 
-        $this->get('http://acme.platform.test/dashboard')
+        $this->get('http://acme.platform.test/app')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Tenant/Dashboard')
-                ->where('contactCount', 2));
+                ->component('Tenant/App/Dashboard')
+                ->where('myContactCount', 1)
+                ->where('sharedWithMeCount', 1));
 
         $this->login('acme.platform.test', 'ada@acme.test');
 
-        $this->get('http://acme.platform.test/dashboard')
+        $this->get('http://acme.platform.test/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('contactCount', 3));
     }
@@ -54,6 +55,6 @@ class TenantContactDashboardTest extends TenantTestCase
         $this->post('http://'.$domain.'/login', [
             'email' => $email,
             'password' => $password,
-        ])->assertRedirect(route('tenant.dashboard'));
+        ])->assertRedirect($this->tenantAreaHome($domain, $email));
     }
 }

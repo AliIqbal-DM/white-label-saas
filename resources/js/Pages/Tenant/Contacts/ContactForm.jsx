@@ -6,11 +6,13 @@ import Modal from '@/Components/Modal';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
+import { useAreaRoute } from '@/lib/areaRoute';
 import { Link, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import TagInput from '@/Pages/Tenant/Contacts/TagInput';
 
 export default function ContactForm({ contact = null, tags, canDelete = false }) {
+    const areaRoute = useAreaRoute();
     const editing = contact !== null;
     const form = useForm({
         name: contact?.name ?? '',
@@ -27,18 +29,18 @@ export default function ContactForm({ contact = null, tags, canDelete = false })
         event.preventDefault();
 
         if (editing) {
-            form.put(route('tenant.contacts.update', contact.id));
+            form.put(areaRoute('contacts.update', contact.id));
 
             return;
         }
 
-        form.post(route('tenant.contacts.store'));
+        form.post(areaRoute('contacts.store'));
     };
 
     const destroy = (event) => {
         event.preventDefault();
 
-        remove.delete(route('tenant.contacts.destroy', contact.id));
+        remove.delete(areaRoute('contacts.destroy', contact.id));
     };
 
     return (
@@ -131,8 +133,8 @@ export default function ContactForm({ contact = null, tags, canDelete = false })
                     <Link
                         href={
                             editing
-                                ? route('tenant.contacts.show', contact.id)
-                                : route('tenant.contacts.index')
+                                ? areaRoute('contacts.show', contact.id)
+                                : areaRoute('contacts.index')
                         }
                         className="text-sm text-gray-600 hover:text-gray-900"
                     >

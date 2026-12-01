@@ -35,7 +35,7 @@ class ImpersonationIsolationTest extends IsolationTestCase
         $this->assertGuest('tenant');
         $this->assertDatabaseHas('tenant_user_impersonation_tokens', ['token' => $token], $this->centralConnection());
 
-        $this->get('http://globex.platform.test/dashboard')
+        $this->get('http://globex.platform.test/admin')
             ->assertRedirect(route('tenant.login'));
 
         $this->globex->run(function () use ($ginaId) {
@@ -43,10 +43,10 @@ class ImpersonationIsolationTest extends IsolationTestCase
         });
 
         $redeem = $this->get($url);
-        $redeem->assertRedirect('http://acme.platform.test/dashboard');
+        $redeem->assertRedirect('http://acme.platform.test');
 
         $this->replaySession($redeem)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/app')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('auth.user.email', 'bea@acme.test')
@@ -107,10 +107,10 @@ class ImpersonationIsolationTest extends IsolationTestCase
         $this->assertDatabaseHas('tenant_user_impersonation_tokens', ['token' => $acmeToken], $this->centralConnection());
 
         $acme = $this->get($acmeUrl);
-        $acme->assertRedirect('http://acme.platform.test/dashboard');
+        $acme->assertRedirect('http://acme.platform.test');
 
         $this->replaySession($acme)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/app')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('auth.user.email', 'bea@acme.test'));
 
@@ -122,17 +122,17 @@ class ImpersonationIsolationTest extends IsolationTestCase
         $this->leaveTenant();
 
         $globex = $this->get($globexUrl);
-        $globex->assertRedirect('http://globex.platform.test/dashboard');
+        $globex->assertRedirect('http://globex.platform.test');
 
         $this->replaySession($globex)
-            ->get('http://globex.platform.test/dashboard')
+            ->get('http://globex.platform.test/app')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('auth.user.email', 'gina@globex.test')
                 ->where('auth.user.name', 'Gina'));
 
         $this->replaySession($globex)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/admin')
             ->assertRedirect(route('tenant.login'));
     }
 
@@ -153,29 +153,29 @@ class ImpersonationIsolationTest extends IsolationTestCase
         $login = $this->login('acme.platform.test', 'ada@acme.test');
 
         $this->replaySession($login)
-            ->post('http://acme.platform.test/users/'.$onlyGlobexId.'/impersonate')
+            ->post('http://acme.platform.test/admin/users/'.$onlyGlobexId.'/impersonate')
             ->assertNotFound();
 
         $this->replaySession($login)
-            ->post('http://acme.platform.test/users/'.$adaId.'/impersonate')
+            ->post('http://acme.platform.test/admin/users/'.$adaId.'/impersonate')
             ->assertForbidden();
 
         $this->replaySession($login)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('auth.user.email', 'ada@acme.test'));
 
         $started = $this->replaySession($login)
-            ->post('http://acme.platform.test/users/'.$beaId.'/impersonate');
+            ->post('http://acme.platform.test/admin/users/'.$beaId.'/impersonate');
 
-        $started->assertRedirect('http://acme.platform.test/dashboard');
+        $started->assertRedirect('http://acme.platform.test/app');
 
         $this->replaySession($started)
-            ->post('http://acme.platform.test/users/'.$adaId.'/impersonate')
+            ->post('http://acme.platform.test/admin/users/'.$adaId.'/impersonate')
             ->assertForbidden();
 
         $this->replaySession($started)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/app')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('auth.user.email', 'bea@acme.test'));
 
@@ -197,8 +197,8 @@ class ImpersonationIsolationTest extends IsolationTestCase
         $login = $this->login('acme.platform.test', 'ada@acme.test');
 
         $this->replaySession($login)
-            ->post('http://acme.platform.test/users/'.$beaId.'/impersonate')
-            ->assertRedirect('http://acme.platform.test/dashboard');
+            ->post('http://acme.platform.test/admin/users/'.$beaId.'/impersonate')
+            ->assertRedirect('http://acme.platform.test/app');
 
         $central = CentralAdmin::factory()->create([
             'name' => 'Sam Support',
@@ -206,7 +206,7 @@ class ImpersonationIsolationTest extends IsolationTestCase
             'role' => CentralRole::Support,
         ]);
         $url = $this->impersonationUrl($central, $this->globex, $ginaId);
-        $this->get($url)->assertRedirect('http://globex.platform.test/dashboard');
+        $this->get($url)->assertRedirect('http://globex.platform.test');
 
         $this->leaveTenant();
 

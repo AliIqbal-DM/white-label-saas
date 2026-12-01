@@ -30,7 +30,7 @@ class CsvImportIsolationTest extends IsolationTestCase
 
         $login = $this->login('acme.platform.test', 'ada@acme.test');
 
-        $this->replaySession($login)->post('http://acme.platform.test/imports', [
+        $this->replaySession($login)->post('http://acme.platform.test/admin/imports', [
             'file' => UploadedFile::fake()->createWithContent(
                 'people.csv',
                 "name,email\nAda,ada-import@acme.test\n",
@@ -171,36 +171,36 @@ class CsvImportIsolationTest extends IsolationTestCase
         $acme = $this->login('acme.platform.test', 'ada@acme.test');
 
         $this->replaySession($acme)
-            ->get('http://acme.platform.test/imports')
+            ->get('http://acme.platform.test/admin/imports')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->has('imports.data', 1)
                 ->where('imports.data.0.original_filename', 'acme-only.csv'));
 
         $this->replaySession($acme)
-            ->get('http://acme.platform.test/imports/'.$acmeId)
+            ->get('http://acme.platform.test/admin/imports/'.$acmeId)
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('contactImport.original_filename', 'acme-only.csv'));
 
         $this->replaySession($acme)
-            ->get('http://acme.platform.test/imports/'.$onlyGlobexId)
+            ->get('http://acme.platform.test/admin/imports/'.$onlyGlobexId)
             ->assertNotFound();
 
         $this->replaySession($acme)
-            ->get('http://globex.platform.test/imports/'.$globexId)
+            ->get('http://globex.platform.test/admin/imports/'.$globexId)
             ->assertRedirect(route('tenant.login'));
 
         $globex = $this->login('globex.platform.test', 'gus@globex.test');
 
         $this->replaySession($globex)
-            ->get('http://globex.platform.test/imports/'.$globexId)
+            ->get('http://globex.platform.test/admin/imports/'.$globexId)
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('contactImport.original_filename', 'globex-only.csv'));
 
         $this->replaySession($globex)
-            ->get('http://globex.platform.test/imports')
+            ->get('http://globex.platform.test/admin/imports')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->has('imports.data', 2)

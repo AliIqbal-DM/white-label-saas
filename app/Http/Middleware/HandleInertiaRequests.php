@@ -8,6 +8,7 @@ use App\Models\ImpersonationLog;
 use App\Models\User;
 use App\Support\Branding\TenantBrandingResolver;
 use App\Support\Impersonation;
+use App\Support\TenantArea;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Middleware;
@@ -44,6 +45,9 @@ class HandleInertiaRequests extends Middleware
         return [
             'errors' => Inertia::always(fn () => $this->resolveValidationErrors($request)),
             'context' => fn () => tenancy()->initialized ? 'tenant' : 'central',
+            // Null outside /admin and /app. This follows the route name,
+            // not the signed-in role, so a refused visit still names the area.
+            'area' => fn () => tenancy()->initialized ? TenantArea::current() : null,
             'auth' => fn () => [
                 'user' => $this->sharedUser($request),
                 // The sidebar reads this. UserPolicy is what actually allows

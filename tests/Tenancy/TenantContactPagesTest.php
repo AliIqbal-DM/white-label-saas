@@ -31,15 +31,15 @@ class TenantContactPagesTest extends TenantTestCase
 
         $this->login('acme.platform.test', 'bea@acme.test');
 
-        $this->get('http://acme.platform.test/contacts/create')
+        $this->get('http://acme.platform.test/app/contacts/create')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Tenant/Contacts/Create')
                 ->where('tags.0.name', 'vip'));
 
         $this->followingRedirects()
-            ->from('http://acme.platform.test/contacts/create')
-            ->post('http://acme.platform.test/contacts', [
+            ->from('http://acme.platform.test/app/contacts/create')
+            ->post('http://acme.platform.test/app/contacts', [
                 'name' => 'Ada',
                 'phone' => '++1234',
             ])
@@ -48,7 +48,7 @@ class TenantContactPagesTest extends TenantTestCase
                 ->component('Tenant/Contacts/Create')
                 ->where('errors.phone', 'The phone must contain at least 5 digits and may only use digits, spaces, and + - ( ) .'));
 
-        $created = $this->post('http://acme.platform.test/contacts', [
+        $created = $this->post('http://acme.platform.test/app/contacts', [
             'name' => '  Ada Lovelace  ',
             'email' => '  Ada@Acme.test  ',
             'phone' => '  +1 (555) 010-1000  ',
@@ -72,10 +72,10 @@ class TenantContactPagesTest extends TenantTestCase
             return $contact->id;
         });
 
-        $created->assertRedirect('http://acme.platform.test/contacts/'.$contactId)
+        $created->assertRedirect('http://acme.platform.test/app/contacts/'.$contactId)
             ->assertSessionHas('success', 'Contact created.');
 
-        $this->get('http://acme.platform.test/contacts')
+        $this->get('http://acme.platform.test/app/contacts')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Tenant/Contacts/Index')
@@ -85,14 +85,14 @@ class TenantContactPagesTest extends TenantTestCase
                 ->where('contacts.data.0.canDelete', true)
                 ->where('contacts.per_page', 15));
 
-        $this->get('http://acme.platform.test/contacts/'.$contactId.'/edit')
+        $this->get('http://acme.platform.test/app/contacts/'.$contactId.'/edit')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Tenant/Contacts/Edit')
                 ->where('contact.email', 'ada@acme.test')
                 ->where('canDelete', true));
 
-        $this->put('http://acme.platform.test/contacts/'.$contactId, [
+        $this->put('http://acme.platform.test/app/contacts/'.$contactId, [
             'name' => 'Ada Updated',
             'email' => 'ada@acme.test',
             'phone' => '12345',
@@ -100,7 +100,7 @@ class TenantContactPagesTest extends TenantTestCase
             'is_shared' => 1,
             'tags' => ['Client'],
             'owner_id' => 999,
-        ])->assertRedirect('http://acme.platform.test/contacts/'.$contactId)
+        ])->assertRedirect('http://acme.platform.test/app/contacts/'.$contactId)
             ->assertSessionHas('success', 'Contact updated.');
 
         $tenant->run(function () use ($contactId) {
@@ -113,8 +113,8 @@ class TenantContactPagesTest extends TenantTestCase
             $this->assertSame(['Client'], $contact->tags()->pluck('name')->all());
         });
 
-        $this->delete('http://acme.platform.test/contacts/'.$contactId)
-            ->assertRedirect('http://acme.platform.test/contacts')
+        $this->delete('http://acme.platform.test/app/contacts/'.$contactId)
+            ->assertRedirect('http://acme.platform.test/app/contacts')
             ->assertSessionHas('success', 'Contact deleted.');
 
         $tenant->run(function () use ($contactId) {
@@ -145,11 +145,11 @@ class TenantContactPagesTest extends TenantTestCase
         $this->login('acme.platform.test', 'cam@acme.test');
 
         foreach ([
-            ['get', 'contacts/'.$privateId],
-            ['get', 'contacts/'.$privateId.'/edit'],
-            ['put', 'contacts/'.$privateId],
-            ['delete', 'contacts/'.$privateId],
-            ['post', 'contacts/'.$privateId.'/notes'],
+            ['get', 'app/contacts/'.$privateId],
+            ['get', 'app/contacts/'.$privateId.'/edit'],
+            ['put', 'app/contacts/'.$privateId],
+            ['delete', 'app/contacts/'.$privateId],
+            ['post', 'app/contacts/'.$privateId.'/notes'],
         ] as [$method, $path]) {
             $this->{$method}('http://acme.platform.test/'.$path)->assertForbidden();
         }
@@ -162,11 +162,11 @@ class TenantContactPagesTest extends TenantTestCase
         });
 
         foreach ([
-            ['get', 'contacts/999999'],
-            ['get', 'contacts/999999/edit'],
-            ['put', 'contacts/999999'],
-            ['delete', 'contacts/999999'],
-            ['post', 'contacts/999999/notes'],
+            ['get', 'app/contacts/999999'],
+            ['get', 'app/contacts/999999/edit'],
+            ['put', 'app/contacts/999999'],
+            ['delete', 'app/contacts/999999'],
+            ['post', 'app/contacts/999999/notes'],
         ] as [$method, $path]) {
             $this->{$method}('http://acme.platform.test/'.$path)->assertNotFound();
         }
@@ -196,7 +196,7 @@ class TenantContactPagesTest extends TenantTestCase
 
         $this->login('acme.platform.test', 'cam@acme.test');
 
-        $this->get('http://acme.platform.test/contacts/'.$sharedId)
+        $this->get('http://acme.platform.test/app/contacts/'.$sharedId)
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Tenant/Contacts/Show')
@@ -210,20 +210,20 @@ class TenantContactPagesTest extends TenantTestCase
                 ->where('contact.notes.0.canUpdate', false)
                 ->where('contact.notes.0.canDelete', false));
 
-        $this->get('http://acme.platform.test/contacts/'.$sharedId.'/edit')->assertForbidden();
-        $this->put('http://acme.platform.test/contacts/'.$sharedId, [
+        $this->get('http://acme.platform.test/app/contacts/'.$sharedId.'/edit')->assertForbidden();
+        $this->put('http://acme.platform.test/app/contacts/'.$sharedId, [
             'name' => 'Hijacked',
             'is_shared' => 0,
         ])->assertForbidden();
-        $this->delete('http://acme.platform.test/contacts/'.$sharedId)->assertForbidden();
+        $this->delete('http://acme.platform.test/app/contacts/'.$sharedId)->assertForbidden();
 
-        $this->put('http://acme.platform.test/contacts/'.$sharedId.'/notes/'.$noteId, [
+        $this->put('http://acme.platform.test/app/contacts/'.$sharedId.'/notes/'.$noteId, [
             'body' => 'Cam rewrote it.',
         ])->assertForbidden();
 
-        $this->post('http://acme.platform.test/contacts/'.$sharedId.'/notes', [
+        $this->post('http://acme.platform.test/app/contacts/'.$sharedId.'/notes', [
             'body' => '  Cam called.  ',
-        ])->assertRedirect('http://acme.platform.test/contacts/'.$sharedId)
+        ])->assertRedirect('http://acme.platform.test/app/contacts/'.$sharedId)
             ->assertSessionHas('success', 'Note added.');
 
         $camNoteId = $tenant->run(function () use ($noteId) {
@@ -237,7 +237,7 @@ class TenantContactPagesTest extends TenantTestCase
             return $added->id;
         });
 
-        $this->put('http://acme.platform.test/contacts/'.$otherId.'/notes/'.$camNoteId, [
+        $this->put('http://acme.platform.test/app/contacts/'.$otherId.'/notes/'.$camNoteId, [
             'body' => 'Wrong contact.',
         ])->assertNotFound();
 
@@ -245,9 +245,9 @@ class TenantContactPagesTest extends TenantTestCase
             $this->assertSame('Cam called.', Note::query()->findOrFail($camNoteId)->body);
         });
 
-        $this->put('http://acme.platform.test/contacts/'.$sharedId.'/notes/'.$camNoteId, [
+        $this->put('http://acme.platform.test/app/contacts/'.$sharedId.'/notes/'.$camNoteId, [
             'body' => 'Cam called again.',
-        ])->assertRedirect('http://acme.platform.test/contacts/'.$sharedId);
+        ])->assertRedirect('http://acme.platform.test/app/contacts/'.$sharedId);
 
         $tenant->run(function () use ($camNoteId, $sharedId) {
             $this->assertSame('Cam called again.', Note::query()->findOrFail($camNoteId)->body);
@@ -278,14 +278,14 @@ class TenantContactPagesTest extends TenantTestCase
 
         $this->login('acme.platform.test', 'ada@acme.test');
 
-        $this->get('http://acme.platform.test/contacts')
+        $this->get('http://acme.platform.test/admin/contacts')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('contacts.data.0.name', 'Secret')
                 ->where('contacts.data.0.owner', 'Ada Admin')
                 ->where('contacts.data.0.canUpdate', true));
 
-        $this->get('http://acme.platform.test/contacts/'.$privateId)
+        $this->get('http://acme.platform.test/admin/contacts/'.$privateId)
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('contact.owner', 'Ada Admin')
@@ -295,16 +295,16 @@ class TenantContactPagesTest extends TenantTestCase
                 ->where('canUpdate', true)
                 ->where('canDelete', true));
 
-        $this->put('http://acme.platform.test/contacts/'.$privateId.'/notes/'.$noteId, [
+        $this->put('http://acme.platform.test/admin/contacts/'.$privateId.'/notes/'.$noteId, [
             'body' => 'Admin kept the note.',
-        ])->assertRedirect('http://acme.platform.test/contacts/'.$privateId);
+        ])->assertRedirect('http://acme.platform.test/admin/contacts/'.$privateId);
 
-        $this->put('http://acme.platform.test/contacts/'.$privateId, [
+        $this->put('http://acme.platform.test/admin/contacts/'.$privateId, [
             'name' => 'Secret kept',
             'email' => 'secret@acme.test',
             'is_shared' => 0,
             'tags' => [],
-        ])->assertRedirect('http://acme.platform.test/contacts/'.$privateId);
+        ])->assertRedirect('http://acme.platform.test/admin/contacts/'.$privateId);
 
         $tenant->run(function () use ($privateId, $noteId) {
             $admin = User::query()->where('email', 'ada@acme.test')->firstOrFail();
@@ -350,7 +350,7 @@ class TenantContactPagesTest extends TenantTestCase
 
         $this->login('acme.platform.test', 'cam@acme.test');
 
-        $this->get('http://acme.platform.test/contacts')
+        $this->get('http://acme.platform.test/app/contacts')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('contacts.data', fn ($rows) => $rows->pluck('name')->all() === ['100% done', 'A', 'A_B', 'Beta Shared', 'Gamma Own'])
@@ -360,29 +360,29 @@ class TenantContactPagesTest extends TenantTestCase
                     && $rows->firstWhere('name', 'Beta Shared')['canUpdate'] === false)
                 ->where('tags', fn ($tags) => $tags->pluck('name')->sort()->values()->all() === ['Client', 'Secret']));
 
-        $this->get('http://acme.platform.test/contacts?q=alpha')
+        $this->get('http://acme.platform.test/app/contacts?q=alpha')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('contacts.total', 0)
                 ->where('filters.q', 'alpha'));
 
-        $this->get('http://acme.platform.test/contacts?q='.urlencode('%'))
+        $this->get('http://acme.platform.test/app/contacts?q='.urlencode('%'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('contacts.data', fn ($rows) => $rows->pluck('name')->all() === ['100% done']));
 
-        $this->get('http://acme.platform.test/contacts?q='.urlencode('_'))
+        $this->get('http://acme.platform.test/app/contacts?q='.urlencode('_'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('contacts.data', fn ($rows) => $rows->pluck('name')->all() === ['A_B']));
 
-        $this->get('http://acme.platform.test/contacts?tag='.$tagIds['secret'])
+        $this->get('http://acme.platform.test/app/contacts?tag='.$tagIds['secret'])
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('contacts.total', 0)
                 ->where('filters.tag', (string) $tagIds['secret']));
 
-        $this->get('http://acme.platform.test/contacts?q=beta&tag='.$tagIds['client'])
+        $this->get('http://acme.platform.test/app/contacts?q=beta&tag='.$tagIds['client'])
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('contacts.data.0.name', 'Beta Shared')
@@ -390,7 +390,7 @@ class TenantContactPagesTest extends TenantTestCase
 
         $this->login('acme.platform.test', 'admin@example.com');
 
-        $this->get('http://acme.platform.test/contacts?q=alpha')
+        $this->get('http://acme.platform.test/admin/contacts?q=alpha')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('contacts.data.0.name', 'Alpha Private')
@@ -435,7 +435,7 @@ class TenantContactPagesTest extends TenantTestCase
 
         $this->login('acme.platform.test', 'cam@acme.test');
 
-        $this->get('http://acme.platform.test/contacts?q=Client&tag='.$tagId)
+        $this->get('http://acme.platform.test/app/contacts?q=Client&tag='.$tagId)
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('contacts.total', 17)
@@ -452,7 +452,7 @@ class TenantContactPagesTest extends TenantTestCase
                     && str_contains($url, 'tag='.$tagId)
                     && str_contains($url, 'page=2')));
 
-        $this->get('http://acme.platform.test/contacts?q=Client&tag='.$tagId.'&page=2')
+        $this->get('http://acme.platform.test/app/contacts?q=Client&tag='.$tagId.'&page=2')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('contacts.current_page', 2)
@@ -493,21 +493,21 @@ class TenantContactPagesTest extends TenantTestCase
 
         $this->login('acme.platform.test', 'ada@acme.test');
 
-        $this->put('http://acme.platform.test/contacts/'.$sharedId, [
+        $this->put('http://acme.platform.test/admin/contacts/'.$sharedId, [
             'name' => 'Changed In Acme',
             'email' => 'changed@acme.test',
             'phone' => '12345',
             'company' => 'Acme Co',
             'is_shared' => 0,
             'tags' => ['Acme'],
-        ])->assertRedirect('http://acme.platform.test/contacts/'.$sharedId);
+        ])->assertRedirect('http://acme.platform.test/admin/contacts/'.$sharedId);
 
-        $this->post('http://acme.platform.test/contacts/'.$sharedId.'/notes', [
+        $this->post('http://acme.platform.test/admin/contacts/'.$sharedId.'/notes', [
             'body' => 'Acme note.',
-        ])->assertRedirect('http://acme.platform.test/contacts/'.$sharedId);
+        ])->assertRedirect('http://acme.platform.test/admin/contacts/'.$sharedId);
 
-        $this->delete('http://acme.platform.test/contacts/'.$sharedId)
-            ->assertRedirect('http://acme.platform.test/contacts');
+        $this->delete('http://acme.platform.test/admin/contacts/'.$sharedId)
+            ->assertRedirect('http://acme.platform.test/admin/contacts');
 
         $acme->run(function () use ($sharedId) {
             $this->assertNull(Contact::query()->find($sharedId));
@@ -525,12 +525,12 @@ class TenantContactPagesTest extends TenantTestCase
         });
 
         foreach (['get', 'put', 'delete'] as $method) {
-            $this->{$method}('http://acme.platform.test/contacts/'.$onlyGlobexId)
+            $this->{$method}('http://acme.platform.test/admin/contacts/'.$onlyGlobexId)
                 ->assertNotFound();
         }
 
-        $this->get('http://acme.platform.test/contacts/'.$onlyGlobexId.'/edit')->assertNotFound();
-        $this->post('http://acme.platform.test/contacts/'.$onlyGlobexId.'/notes', [
+        $this->get('http://acme.platform.test/admin/contacts/'.$onlyGlobexId.'/edit')->assertNotFound();
+        $this->post('http://acme.platform.test/admin/contacts/'.$onlyGlobexId.'/notes', [
             'body' => 'Nope.',
         ])->assertNotFound();
 
@@ -599,21 +599,21 @@ class TenantContactPagesTest extends TenantTestCase
     private function contactRoutes(): array
     {
         return [
-            ['get', 'contacts'],
-            ['get', 'contacts/create'],
-            ['post', 'contacts'],
-            ['get', 'imports'],
-            ['get', 'imports/create'],
-            ['post', 'imports'],
-            ['get', 'imports/sample'],
-            ['get', 'imports/1'],
-            ['get', 'contacts/1'],
-            ['get', 'contacts/1/edit'],
-            ['put', 'contacts/1'],
-            ['delete', 'contacts/1'],
-            ['post', 'contacts/1/notes'],
-            ['put', 'contacts/1/notes/1'],
-            ['delete', 'contacts/1/notes/1'],
+            ['get', 'admin/contacts'],
+            ['get', 'admin/contacts/create'],
+            ['post', 'admin/contacts'],
+            ['get', 'admin/imports'],
+            ['get', 'admin/imports/create'],
+            ['post', 'admin/imports'],
+            ['get', 'admin/imports/sample'],
+            ['get', 'admin/imports/1'],
+            ['get', 'admin/contacts/1'],
+            ['get', 'admin/contacts/1/edit'],
+            ['put', 'admin/contacts/1'],
+            ['delete', 'admin/contacts/1'],
+            ['post', 'admin/contacts/1/notes'],
+            ['put', 'admin/contacts/1/notes/1'],
+            ['delete', 'admin/contacts/1/notes/1'],
         ];
     }
 
@@ -627,6 +627,6 @@ class TenantContactPagesTest extends TenantTestCase
         $this->post('http://'.$domain.'/login', [
             'email' => $email,
             'password' => $password,
-        ])->assertRedirect(route('tenant.dashboard'));
+        ])->assertRedirect($this->tenantAreaHome($domain, $email));
     }
 }

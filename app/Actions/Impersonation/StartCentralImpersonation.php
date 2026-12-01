@@ -34,7 +34,9 @@ class StartCentralImpersonation
             throw new ImpersonationException('That user does not exist.');
         }
 
-        $token = tenancy()->impersonate($tenant, $userId, '/dashboard', 'tenant');
+        // '/' sends the browser to the role's own dashboard. An admin
+        // lands on /admin and a user lands on /app.
+        $token = tenancy()->impersonate($tenant, $userId, '/', 'tenant');
 
         $token->impersonator_type = 'central_admin';
         $token->impersonator_id = $admin->getKey();

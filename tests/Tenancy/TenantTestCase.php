@@ -4,6 +4,7 @@ namespace Tests\Tenancy;
 
 use App\Enums\TenantRole;
 use App\Enums\TenantStatus;
+use App\Models\Domain;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
@@ -127,6 +128,19 @@ abstract class TenantTestCase extends TestCase
         $this->app['auth']->forgetGuards();
 
         return $this->withUnencryptedCookie($cookie->getName(), $cookie->getValue());
+    }
+
+    /**
+     * The dashboard URL for this email on this tenant host.
+     * An admin is /admin. A user is /app.
+     */
+    protected function tenantAreaHome(string $domain, string $email): string
+    {
+        $tenant = Domain::query()->where('domain', $domain)->firstOrFail()->tenant;
+        $role = $tenant->run(fn () => User::query()->where('email', $email)->value('role'));
+        $area = ($role === TenantRole::Admin->value || $role === TenantRole::Admin) ? 'admin' : 'app';
+
+        return 'http://'.$domain.'/'.$area;
     }
 
     protected function deleteCreatedTenants(): void

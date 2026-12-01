@@ -12,6 +12,7 @@ use App\Models\Contact;
 use App\Models\Note;
 use App\Models\Tag;
 use App\Models\User;
+use App\Support\TenantArea;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -90,7 +91,7 @@ class ContactController extends Controller
         );
 
         return redirect()
-            ->route('tenant.contacts.show', $contact)
+            ->to(TenantArea::route('contacts.show', $contact))
             ->with('success', 'Contact created.');
     }
 
@@ -173,7 +174,7 @@ class ContactController extends Controller
         );
 
         return redirect()
-            ->route('tenant.contacts.show', $contact)
+            ->to(TenantArea::route('contacts.show', $contact))
             ->with('success', 'Contact updated.');
     }
 
@@ -184,7 +185,7 @@ class ContactController extends Controller
         $deleteContact($contact);
 
         return redirect()
-            ->route('tenant.contacts.index')
+            ->to(TenantArea::route('contacts.index'))
             ->with('success', 'Contact deleted.');
     }
 

@@ -123,11 +123,11 @@ class DeleteUserContactsTest extends TenantTestCase
         $this->post('http://acme.platform.test/login', [
             'email' => 'admin@example.com',
             'password' => 'password',
-        ])->assertRedirect(route('tenant.dashboard'));
+        ])->assertRedirect(route('tenant.admin.dashboard'));
 
         $this->followingRedirects()
-            ->from('http://acme.platform.test/users')
-            ->delete('http://acme.platform.test/users/'.$memberId)
+            ->from('http://acme.platform.test/admin/users')
+            ->delete('http://acme.platform.test/admin/users/'.$memberId)
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Tenant/Users/Index')

@@ -43,9 +43,9 @@ class ImpersonationScreenTest extends TenantTestCase
         $this->post('http://acme.platform.test/login', [
             'email' => 'ada@acme.test',
             'password' => 'password',
-        ])->assertRedirect(route('tenant.dashboard'));
+        ])->assertRedirect(route('tenant.admin.dashboard'));
 
-        $this->get('http://acme.platform.test/users')
+        $this->get('http://acme.platform.test/admin/users')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Tenant/Users/Index')
@@ -56,17 +56,17 @@ class ImpersonationScreenTest extends TenantTestCase
                 ->where('users.data.2.name', 'Cam')
                 ->where('users.data.2.canImpersonate', false));
 
-        $this->get('http://acme.platform.test/users/'.$ids['bea'].'/edit')
+        $this->get('http://acme.platform.test/admin/users/'.$ids['bea'].'/edit')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Tenant/Users/Edit')
                 ->where('canImpersonate', true));
 
-        $this->get('http://acme.platform.test/users/'.$ids['ada'].'/edit')
+        $this->get('http://acme.platform.test/admin/users/'.$ids['ada'].'/edit')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('canImpersonate', false));
 
-        $this->get('http://acme.platform.test/users/'.$ids['cam'].'/edit')
+        $this->get('http://acme.platform.test/admin/users/'.$ids['cam'].'/edit')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('canImpersonate', false));
     }
@@ -93,7 +93,7 @@ class ImpersonationScreenTest extends TenantTestCase
         );
 
         $this->replaySession($redeem)
-            ->get('http://acme.platform.test/users')
+            ->get('http://acme.platform.test/admin/users')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('auth.user.email', 'ada@acme.test')
@@ -106,7 +106,7 @@ class ImpersonationScreenTest extends TenantTestCase
                 }));
 
         $this->replaySession($redeem)
-            ->get('http://acme.platform.test/users/'.$beaId.'/edit')
+            ->get('http://acme.platform.test/admin/users/'.$beaId.'/edit')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('canImpersonate', false));
     }
@@ -128,17 +128,17 @@ class ImpersonationScreenTest extends TenantTestCase
         $login = $this->post('http://acme.platform.test/login', [
             'email' => 'ada@acme.test',
             'password' => 'password',
-        ])->assertRedirect(route('tenant.dashboard'));
+        ])->assertRedirect(route('tenant.admin.dashboard'));
 
         $started = $this->replaySession($login)
-            ->post('http://acme.platform.test/users/'.$memberId.'/impersonate')
-            ->assertRedirect('http://acme.platform.test/dashboard');
+            ->post('http://acme.platform.test/admin/users/'.$memberId.'/impersonate')
+            ->assertRedirect('http://acme.platform.test/app');
 
         $this->replaySession($started)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/app')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Tenant/Dashboard')
+                ->component('Tenant/App/Dashboard')
                 ->where('auth.user.name', 'Bea')
                 ->where('auth.user.email', 'bea@acme.test')
                 ->where('impersonation.name', 'Bea')
@@ -148,11 +148,11 @@ class ImpersonationScreenTest extends TenantTestCase
         $stop = $this->replaySession($started)
             ->post('http://acme.platform.test/impersonation/stop');
 
-        $stop->assertRedirect('http://acme.platform.test/users');
+        $stop->assertRedirect('http://acme.platform.test/admin/users');
         $stop->assertSessionMissing('impersonation');
 
         $this->replaySession($stop)
-            ->get('http://acme.platform.test/users')
+            ->get('http://acme.platform.test/admin/users')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Tenant/Users/Index')
@@ -488,7 +488,7 @@ class ImpersonationScreenTest extends TenantTestCase
         $this->post('http://acme.platform.test/login', [
             'email' => 'ada@acme.test',
             'password' => 'password',
-        ])->assertRedirect(route('tenant.dashboard'));
+        ])->assertRedirect(route('tenant.admin.dashboard'));
 
         $this->get('http://acme.platform.test/impersonations')->assertNotFound();
         $this->put('http://acme.platform.test/impersonations/1')->assertNotFound();
@@ -596,7 +596,7 @@ class ImpersonationScreenTest extends TenantTestCase
         $url = (string) $response->headers->get('X-Inertia-Location');
         $this->discardSession();
 
-        return $this->get($url)->assertRedirect('http://acme.platform.test/dashboard');
+        return $this->get($url)->assertRedirect('http://acme.platform.test');
     }
 
     /**

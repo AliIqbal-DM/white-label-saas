@@ -25,7 +25,7 @@ class UserSessionTest extends TenantTestCase
             'password' => 'password',
         ]);
 
-        $login->assertRedirect(route('tenant.dashboard'));
+        $login->assertRedirect(route('tenant.admin.dashboard'));
 
         $sessionId = $login->getCookie(config('session.cookie'))->getValue();
 
@@ -47,7 +47,7 @@ class UserSessionTest extends TenantTestCase
         });
 
         $this->replaySession($login)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/admin')
             ->assertRedirect(route('tenant.login'));
 
         $this->assertGuest('tenant');
@@ -63,7 +63,7 @@ class UserSessionTest extends TenantTestCase
             'email' => 'ada@acme.test',
             'password' => 'password',
         ]);
-        $first->assertRedirect(route('tenant.dashboard'));
+        $first->assertRedirect(route('tenant.admin.dashboard'));
 
         $this->flushSession();
         $this->app['auth']->forgetGuards();
@@ -72,7 +72,7 @@ class UserSessionTest extends TenantTestCase
             'email' => 'ada@acme.test',
             'password' => 'password',
         ]);
-        $second->assertRedirect(route('tenant.dashboard'));
+        $second->assertRedirect(route('tenant.admin.dashboard'));
 
         $keep = $second->getCookie(config('session.cookie'))->getValue();
 
@@ -89,11 +89,11 @@ class UserSessionTest extends TenantTestCase
         });
 
         $this->replaySession($first)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/admin')
             ->assertRedirect(route('tenant.login'));
 
         $this->replaySession($second)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/admin')
             ->assertOk();
     }
 
@@ -109,7 +109,7 @@ class UserSessionTest extends TenantTestCase
             'email' => 'ada@acme.test',
             'password' => 'password',
         ]);
-        $login->assertRedirect(route('tenant.dashboard'));
+        $login->assertRedirect(route('tenant.app.dashboard'));
 
         $sessionId = $login->getCookie(config('session.cookie'))->getValue();
 
@@ -122,7 +122,7 @@ class UserSessionTest extends TenantTestCase
         });
 
         $this->replaySession($login)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/admin')
             ->assertRedirect(route('tenant.login'));
 
         $this->assertGuest('tenant');

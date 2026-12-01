@@ -81,7 +81,7 @@ class CentralImpersonationTest extends TenantTestCase
                 'tenant_id' => 'acme',
                 'user_id' => (string) $userId,
                 'auth_guard' => 'tenant',
-                'redirect_url' => '/dashboard',
+                'redirect_url' => '/',
                 'impersonator_type' => 'central_admin',
                 'impersonator_id' => $admin->id,
             ], $this->centralConnection());
@@ -245,7 +245,7 @@ class CentralImpersonationTest extends TenantTestCase
 
         $redeem = $this->replaySession($guest)->get($url);
 
-        $redeem->assertRedirect('http://acme.platform.test/dashboard');
+        $redeem->assertRedirect('http://acme.platform.test');
         $this->assertStringContainsString('no-store', (string) $redeem->headers->get('Cache-Control'));
         $redeem->assertHeader('Referrer-Policy', 'no-referrer');
 
@@ -279,7 +279,7 @@ class CentralImpersonationTest extends TenantTestCase
         });
 
         $this->replaySession($redeem)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/app')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('auth.user.email', 'bea@acme.test')
@@ -326,7 +326,7 @@ class CentralImpersonationTest extends TenantTestCase
         $this->assertGuest('tenant');
         $this->assertDatabaseHas('tenant_user_impersonation_tokens', ['token' => $token], $this->centralConnection());
 
-        $this->get('http://globex.platform.test/dashboard')
+        $this->get('http://globex.platform.test/admin')
             ->assertRedirect(route('tenant.login'));
     }
 
@@ -347,7 +347,7 @@ class CentralImpersonationTest extends TenantTestCase
         $this->assertDatabaseMissing('sessions', ['id' => $sessionId], $this->centralConnection());
 
         $this->replaySession($redeem)
-            ->get('http://globex.platform.test/dashboard')
+            ->get('http://globex.platform.test/admin')
             ->assertRedirect(route('tenant.login'));
 
         $this->assertGuest('tenant');
@@ -424,7 +424,7 @@ class CentralImpersonationTest extends TenantTestCase
         ], $this->centralConnection());
 
         $this->replaySession($redeem)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('auth.user.email', 'ada@acme.test'));
     }
@@ -467,7 +467,7 @@ class CentralImpersonationTest extends TenantTestCase
         });
 
         $this->replaySession($stop)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/admin')
             ->assertRedirect(route('tenant.login'));
 
         $this->assertGuest('tenant');
@@ -503,17 +503,17 @@ class CentralImpersonationTest extends TenantTestCase
         ]);
 
         $this->post('http://acme.platform.test/impersonation/stop')
-            ->assertRedirect('http://acme.platform.test/dashboard');
+            ->assertRedirect('http://acme.platform.test');
 
         $this->post('http://acme.platform.test/login', [
             'email' => 'ada@acme.test',
             'password' => 'password',
-        ])->assertRedirect(route('tenant.dashboard'));
+        ])->assertRedirect(route('tenant.admin.dashboard'));
 
         $this->post('http://acme.platform.test/impersonation/stop')
-            ->assertRedirect('http://acme.platform.test/dashboard');
+            ->assertRedirect('http://acme.platform.test');
 
-        $this->get('http://acme.platform.test/dashboard')->assertOk();
+        $this->get('http://acme.platform.test/admin')->assertOk();
     }
 
     public function test_password_and_email_changes_are_blocked_while_impersonating(): void
@@ -522,7 +522,7 @@ class CentralImpersonationTest extends TenantTestCase
         $redeem = $this->redeem($this->admin(CentralRole::SuperAdmin), $tenant, $ids['admin']);
 
         $this->replaySession($redeem)
-            ->put('http://acme.platform.test/account/password', [
+            ->put('http://acme.platform.test/admin/account/password', [
                 'current_password' => 'password',
                 'password' => 'new-password',
                 'password_confirmation' => 'new-password',
@@ -531,7 +531,7 @@ class CentralImpersonationTest extends TenantTestCase
             ->assertSessionHas('error', 'You cannot change a password while impersonating.');
 
         $this->replaySession($redeem)
-            ->put('http://acme.platform.test/users/'.$ids['bea'].'/password', [
+            ->put('http://acme.platform.test/admin/users/'.$ids['bea'].'/password', [
                 'password' => 'new-password',
                 'password_confirmation' => 'new-password',
             ])
@@ -539,7 +539,7 @@ class CentralImpersonationTest extends TenantTestCase
             ->assertSessionHas('error', 'You cannot change a password while impersonating.');
 
         $this->replaySession($redeem)
-            ->put('http://acme.platform.test/account/profile', [
+            ->put('http://acme.platform.test/admin/account/profile', [
                 'name' => 'Ada',
                 'email' => 'ada.changed@acme.test',
                 'current_password' => 'password',
@@ -548,7 +548,7 @@ class CentralImpersonationTest extends TenantTestCase
             ->assertSessionHas('error', 'You cannot change an email address while impersonating.');
 
         $this->replaySession($redeem)
-            ->put('http://acme.platform.test/users/'.$ids['bea'], [
+            ->put('http://acme.platform.test/admin/users/'.$ids['bea'], [
                 'name' => 'Bea',
                 'email' => 'bea.changed@acme.test',
                 'role' => 'user',
@@ -576,21 +576,21 @@ class CentralImpersonationTest extends TenantTestCase
         $this->app->forgetInstance('redirect');
 
         $this->replaySession($redeem)
-            ->put('http://acme.platform.test/account/profile', [
+            ->put('http://acme.platform.test/admin/account/profile', [
                 'name' => 'Ada Lovelace',
                 'email' => 'ada@acme.test',
                 'current_password' => 'password',
             ])
-            ->assertRedirect('http://acme.platform.test/account')
+            ->assertRedirect('http://acme.platform.test/admin/account')
             ->assertSessionHas('success', 'Profile updated.');
 
         $this->replaySession($redeem)
-            ->put('http://acme.platform.test/users/'.$ids['bea'], [
+            ->put('http://acme.platform.test/admin/users/'.$ids['bea'], [
                 'name' => 'Bea Admin',
                 'email' => 'bea@acme.test',
                 'role' => TenantRole::Admin->value,
             ])
-            ->assertRedirect('http://acme.platform.test/users')
+            ->assertRedirect('http://acme.platform.test/admin/users')
             ->assertSessionHas('success', 'User updated.');
 
         $tenant->run(function () use ($ids) {
@@ -611,32 +611,32 @@ class CentralImpersonationTest extends TenantTestCase
         $this->post('http://acme.platform.test/login', [
             'email' => 'ada@acme.test',
             'password' => 'password',
-        ])->assertRedirect(route('tenant.dashboard'));
+        ])->assertRedirect(route('tenant.admin.dashboard'));
 
-        $this->put('http://acme.platform.test/account/profile', [
+        $this->put('http://acme.platform.test/admin/account/profile', [
             'name' => 'Ada',
             'email' => 'ada.real@acme.test',
             'current_password' => 'password',
-        ])->assertRedirect('http://acme.platform.test/account')
+        ])->assertRedirect('http://acme.platform.test/admin/account')
             ->assertSessionHas('success', 'Profile updated.');
 
-        $this->put('http://acme.platform.test/account/password', [
+        $this->put('http://acme.platform.test/admin/account/password', [
             'current_password' => 'password',
             'password' => 'new-password',
             'password_confirmation' => 'new-password',
-        ])->assertRedirect('http://acme.platform.test/account')
+        ])->assertRedirect('http://acme.platform.test/admin/account')
             ->assertSessionHas('success', 'Password updated.');
 
-        $this->put('http://acme.platform.test/users/'.$ids['bea'], [
+        $this->put('http://acme.platform.test/admin/users/'.$ids['bea'], [
             'name' => 'Bea',
             'email' => 'bea.real@acme.test',
             'role' => 'user',
-        ])->assertRedirect('http://acme.platform.test/users');
+        ])->assertRedirect('http://acme.platform.test/admin/users');
 
-        $this->put('http://acme.platform.test/users/'.$ids['bea'].'/password', [
+        $this->put('http://acme.platform.test/admin/users/'.$ids['bea'].'/password', [
             'password' => 'bea-password',
             'password_confirmation' => 'bea-password',
-        ])->assertRedirect('http://acme.platform.test/users/'.$ids['bea'].'/edit');
+        ])->assertRedirect('http://acme.platform.test/admin/users/'.$ids['bea'].'/edit');
 
         $tenant->run(function () use ($ids) {
             $admin = User::query()->findOrFail($ids['admin']);
@@ -706,7 +706,7 @@ class CentralImpersonationTest extends TenantTestCase
         Event::assertDispatchedTimes(ImpersonationEnded::class, 1);
 
         $this->replaySession($logout)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/admin')
             ->assertRedirect(route('tenant.login'));
 
         $this->assertGuest('tenant');
@@ -721,7 +721,7 @@ class CentralImpersonationTest extends TenantTestCase
         $this->post('http://acme.platform.test/login', [
             'email' => 'ada@acme.test',
             'password' => 'password',
-        ])->assertRedirect(route('tenant.dashboard'));
+        ])->assertRedirect(route('tenant.admin.dashboard'));
 
         Event::fake([ImpersonationEnded::class]);
 
@@ -744,7 +744,7 @@ class CentralImpersonationTest extends TenantTestCase
             'password' => 'password',
         ]);
 
-        $this->get('http://acme.platform.test/dashboard')
+        $this->get('http://acme.platform.test/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('impersonation', null));
 
@@ -757,7 +757,7 @@ class CentralImpersonationTest extends TenantTestCase
         );
 
         $this->replaySession($redeem)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('impersonation.name', 'Ada Lovelace')
@@ -775,7 +775,7 @@ class CentralImpersonationTest extends TenantTestCase
         );
 
         $this->replaySession($redeem)
-            ->get('http://acme.platform.test/account')
+            ->get('http://acme.platform.test/admin/account')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Tenant/Account/Edit')
@@ -783,7 +783,7 @@ class CentralImpersonationTest extends TenantTestCase
                 ->where('impersonation.impersonator', 'Sam Support'));
 
         $this->replaySession($redeem)
-            ->get('http://acme.platform.test/users/'.$ids['bea'].'/edit')
+            ->get('http://acme.platform.test/admin/users/'.$ids['bea'].'/edit')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Tenant/Users/Edit')
@@ -872,13 +872,13 @@ class CentralImpersonationTest extends TenantTestCase
         $this->discardSession();
 
         $redeem = $this->get($url);
-        $redeem->assertRedirect('http://acme.platform.test/dashboard');
+        $redeem->assertRedirect('http://acme.platform.test');
 
         $this->replaySession($redeem)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Tenant/Dashboard')
+                ->component('Tenant/Admin/Dashboard')
                 ->where('auth.user.email', 'ada@acme.test')
                 ->where('impersonation.name', 'Ada Lovelace')
                 ->where('impersonation.role', 'admin')
@@ -906,7 +906,7 @@ class CentralImpersonationTest extends TenantTestCase
         $this->discardSession();
 
         $this->replaySession($stop)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/admin')
             ->assertRedirect(route('tenant.login'));
     }
 
@@ -997,7 +997,7 @@ class CentralImpersonationTest extends TenantTestCase
     {
         $url = $this->start($admin, $tenant, $userId);
 
-        return $this->get($url)->assertRedirect('http://'.$tenant->primaryDomain->domain.'/dashboard');
+        return $this->get($url)->assertRedirect('http://'.$tenant->primaryDomain->domain);
     }
 
     /**

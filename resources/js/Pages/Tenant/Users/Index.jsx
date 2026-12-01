@@ -3,7 +3,7 @@ import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import DangerButton from '@/Components/DangerButton';
 import TextInput from '@/Components/TextInput';
-import TenantLayout from '@/Layouts/TenantLayout';
+import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
@@ -20,7 +20,7 @@ export default function Index({ users, filters }) {
     const submit = (event) => {
         event.preventDefault();
 
-        get(route('tenant.users.index'), {
+        get(route('tenant.admin.users.index'), {
             preserveState: true,
             replace: true,
         });
@@ -29,7 +29,7 @@ export default function Index({ users, filters }) {
     const filterRole = (role) => {
         setData('role', role);
         router.get(
-            route('tenant.users.index'),
+            route('tenant.admin.users.index'),
             { search: data.search, role },
             { preserveState: true, replace: true },
         );
@@ -38,7 +38,7 @@ export default function Index({ users, filters }) {
     const destroy = (event) => {
         event.preventDefault();
 
-        remove.delete(route('tenant.users.destroy', deleting.id), {
+        remove.delete(route('tenant.admin.users.destroy', deleting.id), {
             preserveScroll: true,
             onFinish: () => setDeleting(null),
         });
@@ -47,11 +47,11 @@ export default function Index({ users, filters }) {
     const confirmLoginAs = (event) => {
         event.preventDefault();
 
-        impersonate.post(route('tenant.users.impersonate', loggingInAs.id));
+        impersonate.post(route('tenant.admin.users.impersonate', loggingInAs.id));
     };
 
     return (
-        <TenantLayout>
+        <AdminLayout>
             <Head title="Users" />
 
             <div className="py-8">
@@ -62,7 +62,7 @@ export default function Index({ users, filters }) {
                         </h1>
 
                         <Link
-                            href={route('tenant.users.create')}
+                            href={route('tenant.admin.users.create')}
                             className="inline-flex items-center rounded-md bg-brand px-4 py-2 text-xs font-semibold uppercase tracking-widest text-brand-contrast hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2"
                         >
                             New user
@@ -158,7 +158,7 @@ export default function Index({ users, filters }) {
                                             <td className="space-x-3 px-6 py-4">
                                                 <Link
                                                     href={route(
-                                                        'tenant.users.edit',
+                                                        'tenant.admin.users.edit',
                                                         user.id,
                                                     )}
                                                     className="text-brand hover:text-accent"
@@ -252,7 +252,7 @@ export default function Index({ users, filters }) {
                     </div>
                 </form>
             </Modal>
-        </TenantLayout>
+        </AdminLayout>
     );
 }
 

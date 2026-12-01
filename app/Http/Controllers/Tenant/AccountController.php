@@ -7,6 +7,7 @@ use App\Actions\Users\UpdateOwnProfile;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Tenant\UpdateOwnPasswordRequest;
 use App\Http\Requests\Tenant\UpdateOwnProfileRequest;
+use App\Support\TenantArea;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -41,7 +42,7 @@ class AccountController extends Controller
         );
 
         return redirect()
-            ->route('tenant.account.edit')
+            ->to(TenantArea::route('account.edit'))
             ->with('success', 'Profile updated.');
     }
 
@@ -55,7 +56,7 @@ class AccountController extends Controller
         );
 
         return redirect()
-            ->route('tenant.account.edit')
+            ->to(TenantArea::route('account.edit'))
             ->with('success', 'Password updated.');
     }
 }

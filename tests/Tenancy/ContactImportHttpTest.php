@@ -36,11 +36,11 @@ class ContactImportHttpTest extends TenantTestCase
 
         $this->login('acme.platform.test', 'ada@acme.test');
 
-        $this->get('http://acme.platform.test/imports/create')
+        $this->get('http://acme.platform.test/admin/imports/create')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('Tenant/Imports/Create'));
 
-        $csv = $this->post('http://acme.platform.test/imports', [
+        $csv = $this->post('http://acme.platform.test/admin/imports', [
             'file' => UploadedFile::fake()->createWithContent(
                 'contacts.csv',
                 "\xEF\xBB\xBFname,email\nAda,ada@acme.test\n",
@@ -61,10 +61,10 @@ class ContactImportHttpTest extends TenantTestCase
             return $import->id;
         });
 
-        $csv->assertRedirect('http://acme.platform.test/imports/'.$csvId);
+        $csv->assertRedirect('http://acme.platform.test/admin/imports/'.$csvId);
         Queue::assertPushed(ImportContactsJob::class, fn (ImportContactsJob $job) => $job->importId === $csvId);
 
-        $this->get('http://acme.platform.test/imports/'.$csvId)
+        $this->get('http://acme.platform.test/admin/imports/'.$csvId)
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Tenant/Imports/Show')
@@ -75,7 +75,7 @@ class ContactImportHttpTest extends TenantTestCase
 
         $this->login('acme.platform.test', 'bea@acme.test');
 
-        $txt = $this->post('http://acme.platform.test/imports', [
+        $txt = $this->post('http://acme.platform.test/app/imports', [
             'file' => UploadedFile::fake()->createWithContent(
                 'people.txt',
                 "name,email\nBea,bea@acme.test\n",
@@ -89,7 +89,7 @@ class ContactImportHttpTest extends TenantTestCase
             return $import->id;
         });
 
-        $txt->assertRedirect('http://acme.platform.test/imports/'.$txtId);
+        $txt->assertRedirect('http://acme.platform.test/app/imports/'.$txtId);
         Queue::assertPushed(ImportContactsJob::class, 2);
     }
 
@@ -103,14 +103,14 @@ class ContactImportHttpTest extends TenantTestCase
         Queue::fake();
         $this->login('acme.platform.test', 'ada@acme.test');
 
-        $this->from('http://acme.platform.test/imports/create')
-            ->post('http://acme.platform.test/imports', [
+        $this->from('http://acme.platform.test/admin/imports/create')
+            ->post('http://acme.platform.test/admin/imports', [
                 'file' => UploadedFile::fake()->createWithContent(
                     'people.csv',
                     "email,phone\nada@acme.test,12345\n",
                 ),
             ])
-            ->assertRedirect('http://acme.platform.test/imports/create')
+            ->assertRedirect('http://acme.platform.test/admin/imports/create')
             ->assertSessionHasErrors([
                 'file' => 'The CSV must have a name column in the header row.',
             ]);
@@ -132,14 +132,14 @@ class ContactImportHttpTest extends TenantTestCase
         Queue::fake();
         $this->login('acme.platform.test', 'ada@acme.test');
 
-        $this->from('http://acme.platform.test/imports/create')
-            ->post('http://acme.platform.test/imports', [
+        $this->from('http://acme.platform.test/admin/imports/create')
+            ->post('http://acme.platform.test/admin/imports', [
                 'file' => UploadedFile::fake()->createWithContent(
                     'contacts.csv',
                     "name,email\nAda,ada@acme.test\0\n",
                 ),
             ])
-            ->assertRedirect('http://acme.platform.test/imports/create')
+            ->assertRedirect('http://acme.platform.test/admin/imports/create')
             ->assertSessionHasErrors([
                 'file' => 'The file must be UTF-8 text.',
             ]);
@@ -161,17 +161,17 @@ class ContactImportHttpTest extends TenantTestCase
         Queue::fake();
         $this->login('acme.platform.test', 'ada@acme.test');
 
-        $this->from('http://acme.platform.test/imports/create')
-            ->post('http://acme.platform.test/imports', [
+        $this->from('http://acme.platform.test/admin/imports/create')
+            ->post('http://acme.platform.test/admin/imports', [
                 'file' => UploadedFile::fake()->create('contacts.csv', 5121),
             ])
-            ->assertRedirect('http://acme.platform.test/imports/create')
+            ->assertRedirect('http://acme.platform.test/admin/imports/create')
             ->assertSessionHasErrors([
                 'file' => 'The file must be 5 MB or smaller.',
             ]);
 
-        $this->from('http://acme.platform.test/imports/create')
-            ->post('http://acme.platform.test/imports', [
+        $this->from('http://acme.platform.test/admin/imports/create')
+            ->post('http://acme.platform.test/admin/imports', [
                 'file' => UploadedFile::fake()->createWithContent('people.pdf', "name\nAda\n"),
             ])
             ->assertSessionHasErrors([
@@ -201,11 +201,11 @@ class ContactImportHttpTest extends TenantTestCase
             $tooMany .= "Person {$i},p{$i}@acme.test\n";
         }
 
-        $this->from('http://acme.platform.test/imports/create')
-            ->post('http://acme.platform.test/imports', [
+        $this->from('http://acme.platform.test/admin/imports/create')
+            ->post('http://acme.platform.test/admin/imports', [
                 'file' => UploadedFile::fake()->createWithContent('contacts.csv', $tooMany),
             ])
-            ->assertRedirect('http://acme.platform.test/imports/create')
+            ->assertRedirect('http://acme.platform.test/admin/imports/create')
             ->assertSessionHasErrors([
                 'file' => 'A CSV import can include at most 10,000 contacts.',
             ]);
@@ -214,7 +214,7 @@ class ContactImportHttpTest extends TenantTestCase
 
         $underTheLimit = "name,email\n".str_repeat("\n", 10000)."Ada,ada@acme.test\n";
 
-        $this->post('http://acme.platform.test/imports', [
+        $this->post('http://acme.platform.test/admin/imports', [
             'file' => UploadedFile::fake()->createWithContent('blanks.csv', $underTheLimit),
         ])->assertRedirect();
 
@@ -249,7 +249,7 @@ class ContactImportHttpTest extends TenantTestCase
         Queue::fake();
         $this->login('acme.platform.test', 'bea@acme.test');
 
-        $this->post('http://acme.platform.test/imports', [
+        $this->post('http://acme.platform.test/app/imports', [
             'file' => UploadedFile::fake()->createWithContent('bea.csv', "name\nBea\n"),
         ])->assertRedirect();
 
@@ -266,11 +266,11 @@ class ContactImportHttpTest extends TenantTestCase
 
             Queue::fake();
 
-            $this->from('http://acme.platform.test/imports/create')
-                ->post('http://acme.platform.test/imports', [
+            $this->from('http://acme.platform.test/admin/imports/create')
+                ->post('http://acme.platform.test/admin/imports', [
                     'file' => UploadedFile::fake()->createWithContent('again.csv', "name\nAda\n"),
                 ])
-                ->assertRedirect('http://acme.platform.test/imports/create')
+                ->assertRedirect('http://acme.platform.test/admin/imports/create')
                 ->assertSessionHasErrors([
                     'file' => 'You already have an import in progress. Wait for it to finish before starting another.',
                 ]);
@@ -287,7 +287,7 @@ class ContactImportHttpTest extends TenantTestCase
             }
         });
 
-        $this->post('http://acme.platform.test/imports', [
+        $this->post('http://acme.platform.test/admin/imports', [
             'file' => UploadedFile::fake()->createWithContent('later.csv', "name\nAda\n"),
         ])->assertRedirect();
 
@@ -346,17 +346,17 @@ class ContactImportHttpTest extends TenantTestCase
 
         $this->login('acme.platform.test', 'cam@acme.test');
 
-        $this->get('http://acme.platform.test/imports')
+        $this->get('http://acme.platform.test/app/imports')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Tenant/Imports/Index')
                 ->has('imports.data', 0));
 
-        $this->get('http://acme.platform.test/imports/'.$beaImportId)->assertForbidden();
+        $this->get('http://acme.platform.test/app/imports/'.$beaImportId)->assertForbidden();
 
         $this->login('acme.platform.test', 'bea@acme.test');
 
-        $this->get('http://acme.platform.test/imports')
+        $this->get('http://acme.platform.test/app/imports')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Tenant/Imports/Index')
@@ -364,7 +364,7 @@ class ContactImportHttpTest extends TenantTestCase
                 ->where('imports.data.0.original_filename', 'bea.csv')
                 ->where('imports.data.0.user', 'Bea'));
 
-        $this->get('http://acme.platform.test/imports/'.$beaImportId)
+        $this->get('http://acme.platform.test/app/imports/'.$beaImportId)
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Tenant/Imports/Show')
@@ -378,14 +378,14 @@ class ContactImportHttpTest extends TenantTestCase
 
         $this->login('acme.platform.test', 'ada@acme.test');
 
-        $this->get('http://acme.platform.test/imports')
+        $this->get('http://acme.platform.test/admin/imports')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->has('imports.data', 2)
                 ->where('imports.data.0.original_filename', 'ada.csv')
                 ->where('imports.data.1.original_filename', 'bea.csv'));
 
-        $this->get('http://acme.platform.test/imports/'.$beaImportId)
+        $this->get('http://acme.platform.test/admin/imports/'.$beaImportId)
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('contactImport.original_filename', 'bea.csv'));
@@ -399,7 +399,7 @@ class ContactImportHttpTest extends TenantTestCase
 
         $this->login('acme.platform.test', 'ada@acme.test');
 
-        $response = $this->get('http://acme.platform.test/imports/sample');
+        $response = $this->get('http://acme.platform.test/admin/imports/sample');
         $response->assertOk();
         $response->assertHeader('content-disposition');
 
@@ -418,6 +418,6 @@ class ContactImportHttpTest extends TenantTestCase
         $this->post('http://'.$domain.'/login', [
             'email' => $email,
             'password' => $password,
-        ])->assertRedirect(route('tenant.dashboard'));
+        ])->assertRedirect($this->tenantAreaHome($domain, $email));
     }
 }

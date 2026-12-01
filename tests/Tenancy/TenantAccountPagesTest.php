@@ -27,7 +27,7 @@ class TenantAccountPagesTest extends TenantTestCase
 
         $this->login('acme.platform.test', 'bea@acme.test');
 
-        $this->get('http://acme.platform.test/account')
+        $this->get('http://acme.platform.test/app/account')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Tenant/Account/Edit')
@@ -35,11 +35,11 @@ class TenantAccountPagesTest extends TenantTestCase
                 ->where('user.email', 'bea@acme.test')
                 ->where('auth.abilities.users', false));
 
-        $this->put('http://acme.platform.test/account/profile', [
+        $this->put('http://acme.platform.test/app/account/profile', [
             'name' => '  Bea Lovelace  ',
             'email' => '  Bea.Lovelace@Acme.test  ',
             'current_password' => 'password',
-        ])->assertRedirect('http://acme.platform.test/account')
+        ])->assertRedirect('http://acme.platform.test/app/account')
             ->assertSessionHas('success', 'Profile updated.');
 
         $tenant->run(function () {
@@ -50,8 +50,8 @@ class TenantAccountPagesTest extends TenantTestCase
         });
 
         $this->followingRedirects()
-            ->from('http://acme.platform.test/account')
-            ->put('http://acme.platform.test/account/profile', [
+            ->from('http://acme.platform.test/app/account')
+            ->put('http://acme.platform.test/app/account/profile', [
                 'name' => 'Wrong Password',
                 'email' => 'bea.lovelace@acme.test',
                 'current_password' => 'nope',
@@ -63,8 +63,8 @@ class TenantAccountPagesTest extends TenantTestCase
                 ->where('user.name', 'Bea Lovelace'));
 
         $this->followingRedirects()
-            ->from('http://acme.platform.test/account')
-            ->put('http://acme.platform.test/account/profile', [
+            ->from('http://acme.platform.test/app/account')
+            ->put('http://acme.platform.test/app/account/profile', [
                 'name' => 'Taken',
                 'email' => 'ada@acme.test',
                 'current_password' => 'password',
@@ -90,8 +90,8 @@ class TenantAccountPagesTest extends TenantTestCase
 
         $this->login('acme.platform.test', 'bea@acme.test');
 
-        $this->from('http://acme.platform.test/account')
-            ->put('http://acme.platform.test/account/profile', [
+        $this->from('http://acme.platform.test/app/account')
+            ->put('http://acme.platform.test/app/account/profile', [
                 'name' => 'Promoted',
                 'email' => 'bea@acme.test',
                 'current_password' => 'password',
@@ -99,8 +99,8 @@ class TenantAccountPagesTest extends TenantTestCase
             ])
             ->assertSessionHasErrors('role');
 
-        $this->from('http://acme.platform.test/account')
-            ->put('http://acme.platform.test/account/password', [
+        $this->from('http://acme.platform.test/app/account')
+            ->put('http://acme.platform.test/app/account/password', [
                 'current_password' => 'password',
                 'password' => 'new-password',
                 'password_confirmation' => 'new-password',
@@ -129,7 +129,7 @@ class TenantAccountPagesTest extends TenantTestCase
             'email' => 'ada@acme.test',
             'password' => 'password',
         ]);
-        $other->assertRedirect(route('tenant.dashboard'));
+        $other->assertRedirect(route('tenant.admin.dashboard'));
 
         $this->flushSession();
         $this->app['auth']->forgetGuards();
@@ -138,7 +138,7 @@ class TenantAccountPagesTest extends TenantTestCase
             'email' => 'ada@acme.test',
             'password' => 'password',
         ]);
-        $current->assertRedirect(route('tenant.dashboard'));
+        $current->assertRedirect(route('tenant.admin.dashboard'));
 
         $keep = $current->getCookie(config('session.cookie'))->getValue();
         $drop = $other->getCookie(config('session.cookie'))->getValue();
@@ -147,7 +147,7 @@ class TenantAccountPagesTest extends TenantTestCase
         // browser cookie. A leftover test session would make getId() a new id
         // and the action would sign this browser out.
         $this->replaySession($current)
-            ->put('http://acme.platform.test/account/password', [
+            ->put('http://acme.platform.test/admin/account/password', [
                 'current_password' => 'wrong-password',
                 'password' => 'new-password',
                 'password_confirmation' => 'new-password',
@@ -155,16 +155,16 @@ class TenantAccountPagesTest extends TenantTestCase
             ->assertSessionHasErrors('current_password');
 
         $this->replaySession($current)
-            ->put('http://acme.platform.test/account/password', [
+            ->put('http://acme.platform.test/admin/account/password', [
                 'current_password' => 'password',
                 'password' => 'new-password',
                 'password_confirmation' => 'new-password',
             ])
-            ->assertRedirect('http://acme.platform.test/account')
+            ->assertRedirect('http://acme.platform.test/admin/account')
             ->assertSessionHas('success', 'Password updated.');
 
         $this->replaySession($current)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/admin')
             ->assertOk();
 
         $tenant->run(function () use ($adminId, $keep, $drop) {
@@ -179,11 +179,11 @@ class TenantAccountPagesTest extends TenantTestCase
         });
 
         $this->replaySession($other)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/admin')
             ->assertRedirect(route('tenant.login'));
 
         $this->replaySession($current)
-            ->put('http://acme.platform.test/users/'.$adminId.'/password', [
+            ->put('http://acme.platform.test/admin/users/'.$adminId.'/password', [
                 'password' => 'stolen-password',
                 'password_confirmation' => 'stolen-password',
             ])
@@ -197,7 +197,7 @@ class TenantAccountPagesTest extends TenantTestCase
         });
 
         $this->replaySession($current)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/admin')
             ->assertOk();
     }
 
@@ -206,9 +206,9 @@ class TenantAccountPagesTest extends TenantTestCase
         $this->createTenant('acme', 'acme.platform.test');
 
         foreach ([
-            ['get', 'account'],
-            ['put', 'account/profile'],
-            ['put', 'account/password'],
+            ['get', 'admin/account'],
+            ['put', 'admin/account/profile'],
+            ['put', 'admin/account/password'],
         ] as [$method, $path]) {
             $this->{$method}('http://acme.platform.test/'.$path)
                 ->assertRedirect(route('tenant.login'));
@@ -234,15 +234,15 @@ class TenantAccountPagesTest extends TenantTestCase
         $login->assertRedirect(route('central.dashboard'));
 
         $this->replaySession($login)
-            ->get('http://acme.platform.test/account')
+            ->get('http://acme.platform.test/admin/account')
             ->assertRedirect(route('tenant.login'));
 
         $this->replaySession($login)
-            ->put('http://acme.platform.test/account/profile')
+            ->put('http://acme.platform.test/admin/account/profile')
             ->assertRedirect(route('tenant.login'));
 
         $this->replaySession($login)
-            ->put('http://acme.platform.test/account/password')
+            ->put('http://acme.platform.test/admin/account/password')
             ->assertRedirect(route('tenant.login'));
 
         $this->assertGuest('tenant');
@@ -258,9 +258,9 @@ class TenantAccountPagesTest extends TenantTestCase
         $tenant->update(['status' => TenantStatus::Suspended]);
 
         foreach ([
-            ['get', 'account'],
-            ['put', 'account/profile'],
-            ['put', 'account/password'],
+            ['get', 'admin/account'],
+            ['put', 'admin/account/profile'],
+            ['put', 'admin/account/password'],
         ] as [$method, $path]) {
             $this->{$method}('http://acme.platform.test/'.$path)
                 ->assertForbidden()
@@ -273,6 +273,6 @@ class TenantAccountPagesTest extends TenantTestCase
         $this->post('http://'.$domain.'/login', [
             'email' => $email,
             'password' => $password,
-        ])->assertRedirect(route('tenant.dashboard'));
+        ])->assertRedirect($this->tenantAreaHome($domain, $email));
     }
 }

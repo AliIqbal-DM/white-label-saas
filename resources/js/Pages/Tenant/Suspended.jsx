@@ -1,4 +1,4 @@
-import { TenantGuestLayout } from '@/Layouts/TenantLayout';
+import { TenantGuestLayout } from '@/Layouts/TenantChrome';
 import { Head } from '@inertiajs/react';
 
 export default function Suspended() {

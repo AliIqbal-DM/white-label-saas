@@ -2,10 +2,12 @@ import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
-import TenantLayout from '@/Layouts/TenantLayout';
+import AreaLayout from '@/Layouts/AreaLayout';
+import { useAreaRoute } from '@/lib/areaRoute';
 import { Head, useForm, usePage } from '@inertiajs/react';
 
 export default function Edit({ user }) {
+    const areaRoute = useAreaRoute();
     const impersonating = Boolean(usePage().props.impersonation);
     const profile = useForm({
         name: user.name,
@@ -21,7 +23,7 @@ export default function Edit({ user }) {
     const saveProfile = (event) => {
         event.preventDefault();
 
-        profile.put(route('tenant.account.profile.update'), {
+        profile.put(areaRoute('account.profile.update'), {
             preserveState: 'errors',
             onSuccess: () => profile.reset('current_password'),
         });
@@ -30,14 +32,14 @@ export default function Edit({ user }) {
     const savePassword = (event) => {
         event.preventDefault();
 
-        password.put(route('tenant.account.password.update'), {
+        password.put(areaRoute('account.password.update'), {
             preserveState: 'errors',
             onSuccess: () => password.reset(),
         });
     };
 
     return (
-        <TenantLayout>
+        <AreaLayout>
             <Head title="My account" />
 
             <div className="py-8">
@@ -169,6 +171,6 @@ export default function Edit({ user }) {
                     )}
                 </div>
             </div>
-        </TenantLayout>
+        </AreaLayout>
     );
 }

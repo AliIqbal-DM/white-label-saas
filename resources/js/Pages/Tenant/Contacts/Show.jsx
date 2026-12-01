@@ -4,11 +4,13 @@ import InputLabel from '@/Components/InputLabel';
 import Modal from '@/Components/Modal';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
-import TenantLayout from '@/Layouts/TenantLayout';
+import AreaLayout from '@/Layouts/AreaLayout';
+import { useAreaRoute } from '@/lib/areaRoute';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
 export default function Show({ contact, canUpdate, canDelete, canAddNote }) {
+    const areaRoute = useAreaRoute();
     const note = useForm({ body: '' });
     const edit = useForm({ body: '' });
     const remove = useForm({});
@@ -20,7 +22,7 @@ export default function Show({ contact, canUpdate, canDelete, canAddNote }) {
     const addNote = (event) => {
         event.preventDefault();
 
-        note.post(route('tenant.contacts.notes.store', contact.id), {
+        note.post(areaRoute('contacts.notes.store', contact.id), {
             preserveScroll: true,
             onSuccess: () => note.reset(),
         });
@@ -35,7 +37,7 @@ export default function Show({ contact, canUpdate, canDelete, canAddNote }) {
     const saveNote = (event) => {
         event.preventDefault();
 
-        edit.put(route('tenant.contacts.notes.update', [contact.id, editing]), {
+        edit.put(areaRoute('contacts.notes.update', [contact.id, editing]), {
             preserveScroll: true,
             onSuccess: () => setEditing(null),
         });
@@ -45,7 +47,7 @@ export default function Show({ contact, canUpdate, canDelete, canAddNote }) {
         event.preventDefault();
 
         remove.delete(
-            route('tenant.contacts.notes.destroy', [contact.id, deleting.id]),
+            areaRoute('contacts.notes.destroy', [contact.id, deleting.id]),
             {
                 preserveScroll: true,
                 onFinish: () => setDeleting(null),
@@ -56,11 +58,11 @@ export default function Show({ contact, canUpdate, canDelete, canAddNote }) {
     const destroyContact = (event) => {
         event.preventDefault();
 
-        removeContact.delete(route('tenant.contacts.destroy', contact.id));
+        removeContact.delete(areaRoute('contacts.destroy', contact.id));
     };
 
     return (
-        <TenantLayout>
+        <AreaLayout>
             <Head title={contact.name} />
 
             <div className="py-8">
@@ -81,8 +83,8 @@ export default function Show({ contact, canUpdate, canDelete, canAddNote }) {
                             <div className="flex items-center gap-4 text-sm">
                                 {canUpdate && (
                                     <Link
-                                        href={route(
-                                            'tenant.contacts.edit',
+                                        href={areaRoute(
+                                            'contacts.edit',
                                             contact.id,
                                         )}
                                         className="text-brand hover:text-accent"
@@ -293,7 +295,7 @@ export default function Show({ contact, canUpdate, canDelete, canAddNote }) {
                     </div>
                 </form>
             </Modal>
-        </TenantLayout>
+        </AreaLayout>
     );
 }
 
