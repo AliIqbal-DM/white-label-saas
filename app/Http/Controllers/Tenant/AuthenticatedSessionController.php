@@ -6,7 +6,9 @@ use App\Actions\Impersonation\EndImpersonation;
 use App\Enums\ImpersonationEndReason;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Models\User;
 use App\Support\Impersonation;
+use App\Support\TenantArea;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -27,7 +29,18 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended(route('tenant.dashboard'));
+        $user = $request->user('tenant');
+
+        abort_unless($user instanceof User, 403);
+
+        // A guest who asked for the other area is not sent there after login.
+        $intended = $request->session()->get('url.intended');
+
+        if (is_string($intended) && TenantArea::belongsToOtherArea($intended, $user)) {
+            $request->session()->forget('url.intended');
+        }
+
+        return redirect()->intended(TenantArea::homeFor($user));
     }
 
     public function destroy(Request $request, EndImpersonation $end): HttpResponse
