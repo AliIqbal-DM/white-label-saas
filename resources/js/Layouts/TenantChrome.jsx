@@ -1,3 +1,4 @@
+import FlashMessages from '@/Components/FlashMessages';
 import { Link, usePage } from '@inertiajs/react';
 import {
     BarChart,
@@ -141,15 +142,11 @@ export function TenantGuestLayout({ children }) {
     const { branding, flash } = usePage().props;
 
     return (
-        <div className="flex min-h-screen flex-col bg-slate-100">
+        <div className="flex min-h-screen flex-col overflow-x-clip bg-surface-muted">
             <div className="flex flex-1 flex-col items-center px-4 pt-8 sm:justify-center">
                 <BrandMark branding={branding} />
-                {flash?.error && (
-                    <div role="alert" className="mt-6 w-full max-w-md rounded-md bg-red-50 p-4 text-sm text-red-800">
-                        {flash.error}
-                    </div>
-                )}
-                <div className="mt-6 w-full max-w-md overflow-hidden bg-white px-6 py-4 shadow-sm sm:rounded-lg">
+                <FlashMessages flash={flash} className="mt-6 w-full max-w-md space-y-3" />
+                <div className="mt-6 w-full max-w-md overflow-hidden rounded-lg border border-border bg-surface px-6 py-4 shadow-sm">
                     {children}
                 </div>
             </div>
@@ -186,33 +183,12 @@ export function ImpersonationBanner({ impersonation }) {
                         href={route('tenant.impersonation.stop')}
                         method="post"
                         as="button"
-                        className="max-w-full shrink-0 cursor-pointer whitespace-normal break-words rounded-md bg-stone-950 px-3 py-1.5 text-center text-xs font-semibold uppercase tracking-widest text-amber-50 transition-colors duration-200 hover:bg-stone-800 focus:outline-none focus:ring-2 focus:ring-stone-950 focus:ring-offset-2 focus:ring-offset-amber-400"
+                        className="inline-flex min-h-11 max-w-full shrink-0 cursor-pointer items-center whitespace-normal break-words rounded-md bg-stone-950 px-4 text-center text-sm font-semibold text-amber-50 transition-colors duration-200 hover:bg-stone-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-950 focus-visible:ring-offset-2 focus-visible:ring-offset-amber-400"
                     >
                         {impersonation.stopLabel}
                     </Link>
                 )}
             </div>
-        </div>
-    );
-}
-
-export function FlashMessages({ flash }) {
-    if (!flash?.success && !flash?.error) {
-        return null;
-    }
-
-    return (
-        <div className="mx-auto max-w-7xl space-y-3 px-4 pt-6 sm:px-6 lg:px-8">
-            {flash.success && (
-                <div role="status" className="rounded-md bg-green-50 p-4 text-sm text-green-800">
-                    {flash.success}
-                </div>
-            )}
-            {flash.error && (
-                <div role="alert" className="rounded-md bg-red-50 p-4 text-sm text-red-800">
-                    {flash.error}
-                </div>
-            )}
         </div>
     );
 }
@@ -254,7 +230,7 @@ export function UserMenu({ accountHref, triggerClassName, openUp = false }) {
                 type="button"
                 className={
                     triggerClassName ??
-                    'cursor-pointer rounded-md px-2 py-1.5 text-left text-sm font-medium text-slate-800 transition-colors duration-200 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-brand'
+                    'inline-flex min-h-11 cursor-pointer items-center rounded-md px-2 text-left text-sm font-medium text-text transition-colors duration-200 hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-brand'
                 }
                 aria-expanded={open}
                 aria-haspopup="menu"
@@ -265,12 +241,12 @@ export function UserMenu({ accountHref, triggerClassName, openUp = false }) {
             {open && (
                 <div
                     role="menu"
-                    className={`absolute right-0 z-20 w-48 rounded-md border border-slate-200 bg-white py-1 shadow-lg ${openUp ? 'bottom-full mb-1' : 'mt-1'}`}
+                    className={`absolute right-0 z-20 w-48 rounded-md border border-border bg-surface py-1 shadow-lg ${openUp ? 'bottom-full mb-1' : 'mt-1'}`}
                 >
                     <Link
                         href={accountHref}
                         role="menuitem"
-                        className="block cursor-pointer px-3 py-2 text-sm text-slate-800 transition-colors duration-200 hover:bg-slate-50 hover:text-brand focus:outline-none focus:ring-2 focus:ring-inset focus:ring-brand"
+                        className="block min-h-11 cursor-pointer px-3 py-2 text-sm text-text transition-colors duration-200 hover:bg-surface-muted hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
                         onClick={() => setOpen(false)}
                     >
                         Account
@@ -280,7 +256,7 @@ export function UserMenu({ accountHref, triggerClassName, openUp = false }) {
                         method="post"
                         as="button"
                         role="menuitem"
-                        className="block w-full cursor-pointer px-3 py-2 text-left text-sm text-slate-800 transition-colors duration-200 hover:bg-slate-50 hover:text-brand focus:outline-none focus:ring-2 focus:ring-inset focus:ring-brand"
+                        className="block min-h-11 w-full cursor-pointer px-3 py-2 text-left text-sm text-text transition-colors duration-200 hover:bg-surface-muted hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
                     >
                         Log out
                     </Link>

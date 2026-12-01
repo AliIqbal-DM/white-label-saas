@@ -1,5 +1,6 @@
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
+import PageHeader from '@/Components/PageHeader';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
 import AreaLayout from '@/Layouts/AreaLayout';
@@ -42,9 +43,8 @@ export default function Edit({ user }) {
         <AreaLayout>
             <Head title="My account" />
 
-            <div className="py-8">
-                <div className="mx-auto max-w-3xl space-y-6 sm:px-6 lg:px-8">
-                    <h1 className="text-xl font-semibold text-gray-900">My account</h1>
+            <div className="ui-page max-w-3xl">
+                    <PageHeader title="My account" description="Your name, email and password." />
 
                     <form
                         onSubmit={saveProfile}
@@ -101,7 +101,7 @@ export default function Edit({ user }) {
                             <InputError message={profile.errors.current_password} className="mt-2" />
                         </div>
 
-                        <PrimaryButton brand disabled={profile.processing}>
+                        <PrimaryButton brand processing={profile.processing}>
                             Save profile
                         </PrimaryButton>
                     </form>
@@ -164,12 +164,11 @@ export default function Edit({ user }) {
                             />
                         </div>
 
-                        <PrimaryButton brand disabled={password.processing}>
+                        <PrimaryButton brand processing={password.processing}>
                             Change password
                         </PrimaryButton>
                     </form>
                     )}
-                </div>
             </div>
         </AreaLayout>
     );

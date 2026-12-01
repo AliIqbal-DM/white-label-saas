@@ -1,10 +1,10 @@
+import FlashMessages from '@/Components/FlashMessages';
 import { usePage } from '@inertiajs/react';
 import { Menu, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
     BrandIcon,
     BrandLink,
-    FlashMessages,
     ImpersonationBanner,
     isCurrent,
     SkipLink,
@@ -47,7 +47,7 @@ export default function AdminLayout({ children }) {
     }, [open]);
 
     return (
-        <div className="min-h-screen bg-slate-100">
+        <div className="min-h-screen overflow-x-clip bg-surface-muted">
             <SkipLink />
             {impersonation && <ImpersonationBanner impersonation={impersonation} />}
             <div className="flex items-center justify-between bg-brand px-4 py-3 text-brand-contrast md:hidden">
@@ -59,7 +59,7 @@ export default function AdminLayout({ children }) {
                 </div>
                 <button
                     type="button"
-                    className="cursor-pointer rounded-md p-2 focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 focus:ring-offset-brand"
+                    className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-brand"
                     aria-expanded={open}
                     aria-controls="admin-sidebar"
                     aria-label={open ? 'Close menu' : 'Open menu'}

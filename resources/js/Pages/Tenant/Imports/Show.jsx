@@ -1,17 +1,17 @@
+import ListRegion from '@/Components/ListRegion';
+import PageHeader from '@/Components/PageHeader';
+import ResponsiveTable from '@/Components/ResponsiveTable';
+import StatusBadge from '@/Components/StatusBadge';
 import AreaLayout from '@/Layouts/AreaLayout';
 import { useAreaRoute } from '@/lib/areaRoute';
+import { useListState } from '@/lib/useListState';
 import { Head, Link, router } from '@inertiajs/react';
 import { useEffect } from 'react';
 
-const tones = {
-    pending: 'bg-gray-100 text-gray-700',
-    processing: 'bg-amber-100 text-amber-800',
-    completed: 'bg-green-100 text-green-800',
-    failed: 'bg-red-100 text-red-800',
-};
-
 export default function Show({ contactImport }) {
     const areaRoute = useAreaRoute();
+    const list = useListState(contactImport.skips.length);
+
     useEffect(() => {
         if (!contactImport.running) {
             return undefined;
@@ -29,129 +29,98 @@ export default function Show({ contactImport }) {
         return () => window.clearInterval(timer);
     }, [contactImport.running]);
 
+    const showReport =
+        list.status === 'loading' ||
+        list.status === 'error' ||
+        contactImport.skips.length > 0 ||
+        contactImport.status === 'completed';
+
     return (
         <AreaLayout>
             <Head title="Import contacts" />
 
-            <div className="py-8">
-                <div className="mx-auto max-w-5xl space-y-6 sm:px-6 lg:px-8">
-                    <div className="space-y-4 bg-white p-6 shadow-sm sm:rounded-lg">
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div>
-                                <h1 className="text-xl font-semibold text-gray-900">
-                                    {contactImport.original_filename}
-                                </h1>
-                                <p className="mt-1 text-sm text-gray-600">
-                                    Started by {contactImport.user} on{' '}
-                                    {contactImport.created_at}
-                                </p>
+            <div className="ui-page max-w-5xl">
+                <PageHeader
+                    title={contactImport.original_filename}
+                    description={`Started by ${contactImport.user} on ${contactImport.created_at}`}
+                    actions={<StatusBadge status={contactImport.status} />}
+                />
+
+                <div className="ui-card space-y-4 p-4 sm:p-6">
+                    {contactImport.running && (
+                        <div>
+                            <div className="h-2 overflow-hidden rounded bg-surface-muted">
+                                <div className="h-full w-1/3 animate-pulse bg-brand motion-reduce:animate-none" />
                             </div>
-
-                            <Status status={contactImport.status} />
-                        </div>
-
-                        {contactImport.running && (
-                            <div>
-                                <div className="h-2 overflow-hidden rounded bg-gray-100">
-                                    <div className="h-full w-1/3 animate-pulse bg-brand" />
-                                </div>
-                                <p className="mt-2 text-sm text-gray-600">
-                                    {contactImport.status === 'pending'
-                                        ? 'Waiting to start.'
-                                        : `Working through the file. ${contactImport.imported_count} imported, ${contactImport.skipped_count} skipped so far.`}
-                                </p>
-                            </div>
-                        )}
-
-                        {contactImport.status === 'failed' && contactImport.error_message && (
-                            <p className="text-sm text-red-600">
-                                {contactImport.error_message}
+                            <p className="mt-2 text-sm text-muted">
+                                {contactImport.status === 'pending'
+                                    ? 'Waiting to start.'
+                                    : `Working through the file. ${contactImport.imported_count} imported, ${contactImport.skipped_count} skipped so far.`}
                             </p>
-                        )}
-
-                        <dl className="grid grid-cols-3 gap-4 text-sm">
-                            <Count label="Rows" value={contactImport.total_rows} />
-                            <Count label="Imported" value={contactImport.imported_count} />
-                            <Count label="Skipped" value={contactImport.skipped_count} />
-                        </dl>
-
-                        <Link
-                            href={areaRoute('contacts.index')}
-                            className="inline-flex text-sm font-medium text-brand hover:text-accent"
-                        >
-                            Back to contacts
-                        </Link>
-                    </div>
-
-                    {contactImport.status === 'completed' &&
-                        contactImport.skipped_count === 0 && (
-                            <p className="text-sm text-gray-600">
-                                Every row was imported.
-                            </p>
-                        )}
-
-                    {contactImport.skips.length > 0 && (
-                        <div className="overflow-hidden bg-white shadow-sm sm:rounded-lg">
-                            <div className="overflow-x-auto">
-                                <table className="min-w-full divide-y divide-gray-200 text-sm">
-                                    <thead className="bg-gray-50 text-left text-xs uppercase tracking-wider text-gray-500">
-                                        <tr>
-                                            <th className="px-6 py-3 font-medium">Row</th>
-                                            <th className="px-6 py-3 font-medium">Reason</th>
-                                            <th className="px-6 py-3 font-medium">Values</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-gray-200 bg-white">
-                                        {contactImport.skips.map((skip) => (
-                                            <tr key={skip.id}>
-                                                <td className="px-6 py-4 text-gray-700">
-                                                    {skip.row_number}
-                                                </td>
-                                                <td className="px-6 py-4 text-gray-900">
-                                                    {skip.reason}
-                                                </td>
-                                                <td className="px-6 py-4 text-gray-700">
-                                                    <Values values={skip.values} />
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-
-                            {contactImport.unlisted_skips > 0 && (
-                                <p className="border-t border-gray-200 px-6 py-3 text-sm text-gray-600">
-                                    and {contactImport.unlisted_skips} more not listed
-                                </p>
-                            )}
                         </div>
                     )}
+
+                    {contactImport.status === 'failed' && contactImport.error_message && (
+                        <p role="alert" className="text-sm text-danger-foreground">
+                            {contactImport.error_message}
+                        </p>
+                    )}
+
+                    <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-3">
+                        <Count label="Rows" value={contactImport.total_rows} />
+                        <Count label="Imported" value={contactImport.imported_count} />
+                        <Count label="Skipped" value={contactImport.skipped_count} />
+                    </dl>
+
+                    <Link
+                        href={areaRoute('contacts.index')}
+                        className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                    >
+                        Back to contacts
+                    </Link>
                 </div>
+
+                {showReport && (
+                    <div className="ui-card">
+                        <ListRegion
+                            status={list.status}
+                            onRetry={list.retry}
+                            brand
+                            emptyTitle="No skipped rows"
+                            emptyMessage="Every row was imported."
+                        >
+                            <ResponsiveTable
+                                caption="Skipped rows"
+                                rows={contactImport.skips}
+                                rowKey={(skip) => skip.id}
+                                columns={[
+                                    { key: 'row', header: 'Row', cell: (skip) => skip.row_number },
+                                    { key: 'reason', header: 'Reason', cell: (skip) => skip.reason },
+                                    {
+                                        key: 'values',
+                                        header: 'Values',
+                                        cell: (skip) => <Values values={skip.values} />,
+                                    },
+                                ]}
+                            />
+                        </ListRegion>
+                        {contactImport.unlisted_skips > 0 && list.status === 'ready' && (
+                            <p className="border-t border-border px-4 py-3 text-sm text-muted sm:px-6">
+                                and {contactImport.unlisted_skips} more not listed
+                            </p>
+                        )}
+                    </div>
+                )}
             </div>
         </AreaLayout>
-    );
-}
-
-function Status({ status }) {
-    const label = status.charAt(0).toUpperCase() + status.slice(1);
-
-    return (
-        <span
-            className={
-                'inline-flex rounded-full px-2 py-0.5 text-xs font-medium ' +
-                (tones[status] ?? tones.pending)
-            }
-        >
-            {label}
-        </span>
     );
 }
 
 function Count({ label, value }) {
     return (
         <div>
-            <dt className="text-gray-500">{label}</dt>
-            <dd className="mt-1 text-lg font-semibold text-gray-900">{value}</dd>
+            <dt className="text-muted">{label}</dt>
+            <dd className="mt-1 text-lg font-semibold text-text">{value}</dd>
         </div>
     );
 }
@@ -166,8 +135,8 @@ function Values({ values }) {
     return (
         <span className="flex flex-col gap-1">
             {entries.map(([key, value]) => (
-                <span key={key}>
-                    <span className="font-medium text-gray-500">{key}: </span>
+                <span key={key} className="break-words">
+                    <span className="font-medium text-muted">{key}: </span>
                     {value === '' ? '—' : value}
                 </span>
             ))}

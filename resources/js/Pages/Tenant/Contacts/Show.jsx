@@ -1,9 +1,9 @@
-import DangerButton from '@/Components/DangerButton';
+import ConfirmDialog from '@/Components/ConfirmDialog';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
-import Modal from '@/Components/Modal';
+import PageHeader from '@/Components/PageHeader';
 import PrimaryButton from '@/Components/PrimaryButton';
-import SecondaryButton from '@/Components/SecondaryButton';
+import StatusBadge from '@/Components/StatusBadge';
 import AreaLayout from '@/Layouts/AreaLayout';
 import { useAreaRoute } from '@/lib/areaRoute';
 import { Head, Link, useForm } from '@inertiajs/react';
@@ -43,21 +43,14 @@ export default function Show({ contact, canUpdate, canDelete, canAddNote }) {
         });
     };
 
-    const destroyNote = (event) => {
-        event.preventDefault();
-
-        remove.delete(
-            areaRoute('contacts.notes.destroy', [contact.id, deleting.id]),
-            {
-                preserveScroll: true,
-                onFinish: () => setDeleting(null),
-            },
-        );
+    const destroyNote = () => {
+        remove.delete(areaRoute('contacts.notes.destroy', [contact.id, deleting.id]), {
+            preserveScroll: true,
+            onFinish: () => setDeleting(null),
+        });
     };
 
-    const destroyContact = (event) => {
-        event.preventDefault();
-
+    const destroyContact = () => {
         removeContact.delete(areaRoute('contacts.destroy', contact.id));
     };
 
@@ -65,19 +58,14 @@ export default function Show({ contact, canUpdate, canDelete, canAddNote }) {
         <AreaLayout>
             <Head title={contact.name} />
 
-            <div className="py-8">
-                <div className="mx-auto max-w-3xl space-y-6 sm:px-6 lg:px-8">
+            <div className="ui-page max-w-3xl">
                     <div className="space-y-4 bg-white p-6 shadow-sm sm:rounded-lg">
                         <div className="flex flex-wrap items-start justify-between gap-4">
                             <div>
-                                <h1 className="text-xl font-semibold text-gray-900">
-                                    {contact.name}
-                                </h1>
-                                {contact.is_shared && (
-                                    <span className="mt-2 inline-flex rounded-full bg-brand px-2 py-0.5 text-xs font-medium text-brand-contrast">
-                                        Shared
-                                    </span>
-                                )}
+                                <PageHeader
+                                    title={contact.name}
+                                    actions={contact.is_shared ? <StatusBadge status="shared" /> : null}
+                                />
                             </div>
 
                             <div className="flex items-center gap-4 text-sm">
@@ -197,10 +185,7 @@ export default function Show({ contact, canUpdate, canDelete, canAddNote }) {
                                                 className="mt-2"
                                             />
                                             <div className="mt-3 flex gap-3">
-                                                <PrimaryButton
-                                                    brand
-                                                    disabled={edit.processing}
-                                                >
+                                                <PrimaryButton brand processing={edit.processing}>
                                                     Save note
                                                 </PrimaryButton>
                                                 <button
@@ -240,61 +225,37 @@ export default function Show({ contact, canUpdate, canDelete, canAddNote }) {
                                     />
                                 </div>
 
-                                <PrimaryButton brand disabled={note.processing}>
+                                <PrimaryButton brand processing={note.processing}>
                                     Add note
                                 </PrimaryButton>
                             </form>
                         )}
                     </section>
-                </div>
             </div>
 
-            <Modal show={deleting !== null} onClose={() => setDeleting(null)}>
-                <form onSubmit={destroyNote} className="p-6">
-                    <h2 className="text-lg font-medium text-gray-900">
-                        Delete this note
-                    </h2>
+            <ConfirmDialog
+                open={deleting !== null}
+                title="Delete this note"
+                message="The note is removed. The contact stays."
+                confirmLabel="Delete"
+                tone="danger"
+                brand
+                processing={remove.processing}
+                onClose={() => setDeleting(null)}
+                onConfirm={destroyNote}
+            />
 
-                    <p className="mt-2 text-sm text-gray-600">
-                        The note is removed. The contact stays.
-                    </p>
-
-                    <div className="mt-6 flex justify-end gap-3">
-                        <SecondaryButton onClick={() => setDeleting(null)}>
-                            Cancel
-                        </SecondaryButton>
-                        <DangerButton disabled={remove.processing}>
-                            Delete
-                        </DangerButton>
-                    </div>
-                </form>
-            </Modal>
-
-            <Modal
-                show={confirmingContact}
+            <ConfirmDialog
+                open={confirmingContact}
+                title={`Delete ${contact.name}`}
+                message="This removes the contact and its notes."
+                confirmLabel="Delete"
+                tone="danger"
+                brand
+                processing={removeContact.processing}
                 onClose={() => setConfirmingContact(false)}
-            >
-                <form onSubmit={destroyContact} className="p-6">
-                    <h2 className="text-lg font-medium text-gray-900">
-                        Delete {contact.name}
-                    </h2>
-
-                    <p className="mt-2 text-sm text-gray-600">
-                        This removes the contact and its notes.
-                    </p>
-
-                    <div className="mt-6 flex justify-end gap-3">
-                        <SecondaryButton
-                            onClick={() => setConfirmingContact(false)}
-                        >
-                            Cancel
-                        </SecondaryButton>
-                        <DangerButton disabled={removeContact.processing}>
-                            Delete
-                        </DangerButton>
-                    </div>
-                </form>
-            </Modal>
+                onConfirm={destroyContact}
+            />
         </AreaLayout>
     );
 }

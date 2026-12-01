@@ -7,10 +7,8 @@ export default function Create({ tags }) {
         <AreaLayout>
             <Head title="New contact" />
 
-            <div className="py-8">
-                <div className="mx-auto max-w-3xl sm:px-6 lg:px-8">
-                    <ContactForm tags={tags} />
-                </div>
+            <div className="ui-page max-w-3xl">
+                <ContactForm tags={tags} />
             </div>
         </AreaLayout>
     );

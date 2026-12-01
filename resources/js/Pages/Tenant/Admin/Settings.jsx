@@ -1,3 +1,4 @@
+import PageHeader from '@/Components/PageHeader';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, usePage } from '@inertiajs/react';
 
@@ -8,14 +9,11 @@ export default function Settings({ workspace }) {
     return (
         <AdminLayout>
             <Head title="Settings" />
-            <div className="py-8">
-                <div className="mx-auto max-w-3xl space-y-6 px-4 sm:px-6 lg:px-8">
-                    <div>
-                        <h1 className="text-2xl font-semibold text-slate-900">Workspace</h1>
-                        <p className="mt-2 text-sm text-slate-600">
-                            Branding and domains are managed by your platform provider.
-                        </p>
-                    </div>
+            <div className="ui-page max-w-3xl">
+                    <PageHeader
+                        title="Workspace"
+                        description="Branding and domains are managed by your platform provider."
+                    />
 
                     <section className="rounded-lg bg-white p-6 shadow-sm">
                         <h2 className="text-base font-semibold text-slate-900">Details</h2>
@@ -71,7 +69,6 @@ export default function Settings({ workspace }) {
                             </div>
                         </div>
                     </section>
-                </div>
             </div>
         </AdminLayout>
     );

@@ -1,3 +1,4 @@
+import PageHeader from '@/Components/PageHeader';
 import Checkbox from '@/Components/Checkbox';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
@@ -25,7 +26,8 @@ export default function Login() {
         <TenantGuestLayout>
             <Head title="Login" />
 
-            <form onSubmit={submit}>
+            <form onSubmit={submit} className="space-y-4">
+                <PageHeader title="Log in" description="Use the email and password for this workspace." />
                 <div>
                     <InputLabel htmlFor="email" value="Email" />
 
@@ -74,7 +76,7 @@ export default function Login() {
                 </div>
 
                 <div className="mt-4 flex items-center justify-end">
-                    <PrimaryButton brand disabled={processing}>
+                    <PrimaryButton brand processing={processing}>
                         Log in
                     </PrimaryButton>
                 </div>

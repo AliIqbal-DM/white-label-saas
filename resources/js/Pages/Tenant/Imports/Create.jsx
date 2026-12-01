@@ -1,5 +1,6 @@
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
+import PageHeader from '@/Components/PageHeader';
 import PrimaryButton from '@/Components/PrimaryButton';
 import AreaLayout from '@/Layouts/AreaLayout';
 import { useAreaRoute } from '@/lib/areaRoute';
@@ -23,24 +24,23 @@ export default function Create() {
         <AreaLayout>
             <Head title="Import contacts" />
 
-            <div className="py-8">
-                <div className="mx-auto max-w-3xl sm:px-6 lg:px-8">
+            <div className="ui-page max-w-3xl">
                     <form
                         onSubmit={submit}
-                        className="space-y-6 bg-white p-6 shadow-sm sm:rounded-lg"
+                        className="ui-card space-y-6 p-4 sm:p-6"
                     >
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                            <h1 className="text-xl font-semibold text-gray-900">
-                                Import CSV
-                            </h1>
-
-                            <Link
-                                href={areaRoute('imports.index')}
-                                className="text-sm font-medium text-brand hover:text-accent"
-                            >
-                                Recent imports
-                            </Link>
-                        </div>
+                        <PageHeader
+                            title="Import CSV"
+                            description="Each row becomes a contact."
+                            actions={
+                                <Link
+                                    href={areaRoute('imports.index')}
+                                    className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                                >
+                                    Recent imports
+                                </Link>
+                            }
+                        />
 
                         <div className="space-y-2 text-sm text-gray-600">
                             <p>The file must be:</p>
@@ -93,12 +93,11 @@ export default function Create() {
                                 Back to contacts
                             </Link>
 
-                            <PrimaryButton brand disabled={form.processing || !form.data.file}>
+                            <PrimaryButton brand processing={form.processing} disabled={!form.data.file}>
                                 Start import
                             </PrimaryButton>
                         </div>
                     </form>
-                </div>
             </div>
         </AreaLayout>
     );
