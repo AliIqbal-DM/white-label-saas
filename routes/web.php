@@ -7,6 +7,7 @@ use App\Http\Controllers\Central\TenantBrandingController;
 use App\Http\Controllers\Central\TenantController;
 use App\Http\Controllers\Central\TenantCreateController;
 use App\Http\Controllers\Central\TenantDomainController;
+use App\Http\Controllers\Central\TenantProvisioningController;
 use App\Http\Controllers\Central\TenantStatusController;
 use App\Http\Controllers\Central\TenantUserImpersonationController;
 use Illuminate\Support\Facades\Route;
@@ -42,6 +43,7 @@ foreach (config('tenancy.central_domains') as $domain) {
                 Route::post('tenants', [TenantCreateController::class, 'store'])->name('tenants.store');
                 Route::get('tenants/{tenant}/edit', [TenantController::class, 'edit'])->name('tenants.edit');
                 Route::post('tenants/{tenant}/suspend', [TenantStatusController::class, 'suspend'])->name('tenants.suspend');
+                Route::post('tenants/{tenant}/provisioning/retry', [TenantProvisioningController::class, 'retry'])->name('tenants.provisioning.retry');
                 Route::post('tenants/{tenant}/reactivate', [TenantStatusController::class, 'reactivate'])->name('tenants.reactivate');
                 Route::put('tenants/{tenant}', [TenantController::class, 'update'])->name('tenants.update');
                 Route::delete('tenants/{tenant}', [TenantController::class, 'destroy'])->name('tenants.destroy');

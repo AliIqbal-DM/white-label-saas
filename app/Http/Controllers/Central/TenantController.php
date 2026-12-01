@@ -137,7 +137,7 @@ class TenantController extends Controller
     }
 
     /**
-     * @return array{create: bool, update: bool, suspend: bool, reactivate: bool, delete: bool, manageDomains: bool, impersonate: bool}
+     * @return array{create: bool, update: bool, suspend: bool, reactivate: bool, retryProvisioning: bool, delete: bool, manageDomains: bool, impersonate: bool}
      */
     private function abilities(CentralAdmin $admin, Tenant $tenant): array
     {
@@ -146,6 +146,7 @@ class TenantController extends Controller
             'update' => $admin->can('update', $tenant),
             'suspend' => $admin->can('suspend', $tenant),
             'reactivate' => $admin->can('reactivate', $tenant),
+            'retryProvisioning' => $admin->can('retryProvisioning', $tenant),
             'delete' => $admin->can('delete', $tenant),
             'manageDomains' => $admin->can('manageDomains', $tenant),
             'impersonate' => $admin->can('impersonate', $tenant),
@@ -155,15 +156,14 @@ class TenantController extends Controller
     /**
      * @return array<string, mixed>
      */
-    /**
-     * @return array<string, mixed>
-     */
     private function details(Tenant $tenant): array
     {
         return [
             'id' => $tenant->id,
             'name' => $tenant->name,
             'status' => $tenant->status->value,
+            'provisioning_step' => $tenant->provisioning_step,
+            'provisioning_error' => $tenant->provisioning_error,
             'created_at' => $tenant->created_at->format('M j, Y'),
             'domains' => $this->domains($tenant),
         ];
@@ -193,10 +193,11 @@ class TenantController extends Controller
     {
         return [
             ...$this->details($tenant),
-            // Counting users opens that tenant's database. Only the tenants
-            // on this page are counted, so the cost stays at one connection
-            // per row instead of every tenant on the platform.
-            'users_count' => $tenant->run(fn () => User::query()->count()),
+            // Counting users opens that tenant's database. A provisioning
+            // or failed tenant may not have one yet, so those rows are skipped.
+            'users_count' => $this->opensTenantDatabase($tenant)
+                ? $tenant->run(fn () => User::query()->count())
+                : null,
         ];
     }
 
@@ -209,6 +210,10 @@ class TenantController extends Controller
      */
     private function users(Tenant $tenant, string $search): array
     {
+        if (! $this->opensTenantDatabase($tenant)) {
+            return [];
+        }
+
         return $tenant->run(function () use ($search) {
             return User::query()
                 ->select(['id', 'name', 'email', 'role'])
@@ -232,6 +237,11 @@ class TenantController extends Controller
                 ])
                 ->all();
         });
+    }
+
+    private function opensTenantDatabase(Tenant $tenant): bool
+    {
+        return $tenant->isActive() || $tenant->isSuspended();
     }
 
     private function escapeLike(string $value): string

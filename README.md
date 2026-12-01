@@ -93,15 +93,15 @@ npm run build
 
 If you change `DB_DATABASE` or `TENANT_DB_PREFIX` in `.env`, create the central database you named, and keep the prefix starting with `wl_`. The seeder drops and recreates only the `acme` and `globex` databases under that prefix.
 
-Run the queue worker in its own terminal. The import job allows one try and 300 seconds, matching this command:
+Run the queue worker in its own terminal. It listens to `provisioning` first, then `default`. A job's own `$tries` overrides a worker `--tries` flag, so this command does not pass one: the import job allows one try, and provisioning allows three. The worker timeout is 300 seconds, which is the import job's limit. Provisioning times out at 120 seconds on the job itself.
 
 ```bash
-php artisan queue:work redis --timeout=300 --tries=1
+php artisan queue:work redis --queue=provisioning,default --timeout=300
 ```
 
 That worker uses Redis database 0, which is the queue database in `.env.example`. Two checkouts pointed at the same Redis will take each other's jobs.
 
-`composer run dev` starts four processes together: `php artisan serve` on port 8000, `php artisan queue:listen redis --timeout=300 --tries=1`, Laravel Pail, and `npm run dev`. Use that when nothing else is serving the app. With Herd, the site is already on `platform.test`, so run the queue worker above and `npm run dev` instead. `php artisan serve` would be a second server, and the hosts below would not be it.
+`composer run dev` starts four processes together: `php artisan serve` on port 8000, `php artisan queue:work redis --queue=provisioning,default --timeout=300`, Laravel Pail, and `npm run dev`. Use that when nothing else is serving the app. With Herd, the site is already on `platform.test`, so run the queue worker above and `npm run dev` instead. `php artisan serve` would be a second server, and the hosts below would not be it.
 
 `npm run dev` is the asset server while you are changing the UI. Its CORS rule allows `*.test` origins, so tenant subdomains can load it. `npm run build` writes `public/build`, which Herd then serves on `*.platform.test`.
 
@@ -149,7 +149,7 @@ Support can open tenants and impersonate. Support cannot create or change a tena
 
 ## A five minute tour
 
-Start the queue worker first (`php artisan queue:work redis --timeout=300 --tries=1`), or the import in the last step stays on "Waiting to start."
+Start the queue worker first (`php artisan queue:work redis --queue=provisioning,default --timeout=300`), or a new tenant stays on "Setting up…" and the import in the last step stays on "Waiting to start."
 
 1. Open http://platform.test/login and sign in as `admin@platform.test` / `password`.
 2. Open Tenants, then New tenant. Details: name `Northwind` (the id becomes `northwind`). Domains: a subdomain `northwind`, marked primary, which is `northwind.platform.test`. Branding: app name `Northwind`, two colours, a support email. First admin: a name, `ada@northwind.test`, password `password`. Review, then Create tenant.
@@ -243,7 +243,7 @@ The upload is stored on the local disk while tenancy is initialized, so the file
 
 `QueueTenancyBootstrapper` puts `tenant_id` on the payload. The worker initializes that tenant before `handle()` and ends tenancy before the next job. The job's tag map is an instance property, so one worker process does not reuse another tenant's tag ids. The file is deleted when the import finishes. `tries` is 1 and `timeout` is 300.
 
-The queue connection in `.env.example` is Redis. The tests that need a real queue switch to the database driver and call `queue:work --stop-when-empty` themselves.
+The queue connection in `.env.example` is Redis. `DB_QUEUE_CONNECTION=mysql` is there for the day the driver is switched to `database`: the jobs table has to stay on the central connection, because the default connection points at the tenant database while tenancy is active. The tests that need a real queue switch to the database driver and call `queue:work --stop-when-empty` themselves. Provisioning listens on the `provisioning` queue. Each job's `$tries` overrides the worker's `--tries`.
 
 ## Tests
 

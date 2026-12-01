@@ -39,12 +39,17 @@ class TenantPolicy
 
     public function suspend(CentralAdmin $admin, Tenant $tenant): bool
     {
-        return $this->isSuperAdmin($admin);
+        return $this->isSuperAdmin($admin) && $tenant->isActive();
     }
 
     public function reactivate(CentralAdmin $admin, Tenant $tenant): bool
     {
-        return $this->isSuperAdmin($admin);
+        return $this->isSuperAdmin($admin) && $tenant->isSuspended();
+    }
+
+    public function retryProvisioning(CentralAdmin $admin, Tenant $tenant): bool
+    {
+        return $this->isSuperAdmin($admin) && $tenant->isFailed();
     }
 
     public function delete(CentralAdmin $admin, Tenant $tenant): bool

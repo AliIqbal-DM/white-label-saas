@@ -6,4 +6,6 @@ enum TenantStatus: string
 {
     case Active = 'active';
     case Suspended = 'suspended';
+    case Provisioning = 'provisioning';
+    case Failed = 'failed';
 }

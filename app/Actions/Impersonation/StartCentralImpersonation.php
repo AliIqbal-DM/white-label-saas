@@ -20,6 +20,10 @@ class StartCentralImpersonation
             abort(403);
         }
 
+        if ($tenant->isProvisioning() || $tenant->isFailed()) {
+            throw new ImpersonationException('This tenant is not active yet.');
+        }
+
         if ($tenant->isSuspended()) {
             throw new ImpersonationException('Reactivate this tenant first.');
         }

@@ -18,7 +18,7 @@ class User extends Authenticatable
     use HasFactory;
 
     /**
-     * Role is not fillable. CreateTenant and the user actions assign it
+     * Role is not fillable. ProvisionTenantJob and the user actions assign it
      * directly, so a request cannot promote someone by sending role.
      */
     protected $fillable = [
