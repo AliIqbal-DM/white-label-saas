@@ -140,7 +140,7 @@ class TenantController extends Controller
     }
 
     /**
-     * @return array{create: bool, update: bool, suspend: bool, reactivate: bool, retryProvisioning: bool, delete: bool, manageDomains: bool, impersonate: bool, revealCredentials: bool}
+     * @return array{create: bool, update: bool, suspend: bool, reactivate: bool, retryProvisioning: bool, delete: bool, manageDomains: bool, impersonate: bool, revealCredentials: bool, resetCredentials: bool}
      */
     private function abilities(CentralAdmin $admin, Tenant $tenant): array
     {
@@ -154,6 +154,7 @@ class TenantController extends Controller
             'manageDomains' => $admin->can('manageDomains', $tenant),
             'impersonate' => $admin->can('impersonate', $tenant),
             'revealCredentials' => $admin->can('revealCredentials', $tenant),
+            'resetCredentials' => $admin->can('resetCredentials', $tenant),
         ];
     }
 

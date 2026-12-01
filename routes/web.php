@@ -83,6 +83,8 @@ foreach (config('tenancy.central_domains') as $domain) {
 
                 Route::post('tenants/{tenant}/credentials/reveal', [TenantCredentialController::class, 'reveal'])
                     ->name('tenants.credentials.reveal');
+                Route::post('tenants/{tenant}/credentials/reset', [TenantCredentialController::class, 'reset'])
+                    ->name('tenants.credentials.reset');
 
                 Route::get('tenants/{tenant}', [TenantController::class, 'show'])->name('tenants.show');
             });

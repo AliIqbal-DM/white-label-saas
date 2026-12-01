@@ -254,6 +254,7 @@ export default function Show({
                             tenantId={tenant.id}
                             credentials={credentials}
                             canReveal={abilities.revealCredentials}
+                            canReset={abilities.resetCredentials}
                         />
                     )}
 
@@ -614,12 +615,14 @@ export default function Show({
     );
 }
 
-function FirstAdminCredentials({ tenantId, credentials, canReveal }) {
+function FirstAdminCredentials({ tenantId, credentials, canReveal, canReset }) {
     const [password, setPassword] = useState(null);
     const [visible, setVisible] = useState(false);
     const [copied, setCopied] = useState(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(null);
+    const [confirmingReset, setConfirmingReset] = useState(false);
+    const resetForm = useForm({});
     const hideTimer = useRef(null);
     const copiedTimer = useRef(null);
 
@@ -716,7 +719,17 @@ function FirstAdminCredentials({ tenantId, credentials, canReveal }) {
         }
     }
 
+    const confirmReset = (event) => {
+        event.preventDefault();
+
+        resetForm.post(route('central.tenants.credentials.reset', tenantId), {
+            preserveScroll: true,
+            onFinish: () => setConfirmingReset(false),
+        });
+    };
+
     return (
+        <>
         <section className="overflow-hidden bg-white shadow-sm sm:rounded-lg">
             <div className="border-b border-gray-200 px-4 py-4 sm:px-6">
                 <h3 className="text-base font-semibold text-gray-900">
@@ -726,9 +739,20 @@ function FirstAdminCredentials({ tenantId, credentials, canReveal }) {
 
             <div className="space-y-4 px-4 py-4 sm:px-6">
                 {!credentials.available && (
-                    <p className="text-sm text-gray-700">
-                        Credentials no longer available. The admin has set their own password.
-                    </p>
+                    <div className="space-y-4">
+                        <p className="text-sm text-gray-700">
+                            Credentials no longer available. The admin has set their own password.
+                        </p>
+                        {canReset && (
+                            <SecondaryButton
+                                type="button"
+                                onClick={() => setConfirmingReset(true)}
+                                className="cursor-pointer"
+                            >
+                                Reset password
+                            </SecondaryButton>
+                        )}
+                    </div>
                 )}
 
                 {credentials.available && (
@@ -826,6 +850,41 @@ function FirstAdminCredentials({ tenantId, credentials, canReveal }) {
                 )}
             </div>
         </section>
+
+        <Modal
+            show={confirmingReset}
+            onClose={() => setConfirmingReset(false)}
+        >
+            <form onSubmit={confirmReset} className="p-6">
+                <h2 className="text-lg font-medium text-gray-900">
+                    Reset the owner's password
+                </h2>
+
+                <p className="mt-2 text-sm text-gray-600">
+                    This generates a new password and signs the owner out.
+                    Their previous password stops working. Reveal the new
+                    one to share it.
+                </p>
+
+                <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                    <SecondaryButton
+                        type="button"
+                        onClick={() => setConfirmingReset(false)}
+                        className="cursor-pointer justify-center"
+                    >
+                        Cancel
+                    </SecondaryButton>
+
+                    <PrimaryButton
+                        disabled={resetForm.processing}
+                        className="cursor-pointer justify-center"
+                    >
+                        Reset password
+                    </PrimaryButton>
+                </div>
+            </form>
+        </Modal>
+        </>
     );
 }
 

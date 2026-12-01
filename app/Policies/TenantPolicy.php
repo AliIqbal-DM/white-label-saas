@@ -60,6 +60,13 @@ class TenantPolicy
             && $this->credentialAvailable($tenant);
     }
 
+    public function resetCredentials(CentralAdmin $admin, Tenant $tenant): bool
+    {
+        return $this->isSuperAdmin($admin)
+            && $tenant->isActive()
+            && ! $this->credentialAvailable($tenant);
+    }
+
     public function delete(CentralAdmin $admin, Tenant $tenant): bool
     {
         return $this->isSuperAdmin($admin);
