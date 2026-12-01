@@ -48,7 +48,7 @@ export default function TagInput({ options, value, onChange, error }) {
                                     selected.filter((item) => item !== name),
                                 )
                             }
-                            className="text-gray-500 hover:text-gray-800"
+                        className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full text-muted hover:text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                             aria-label={`Remove ${name}`}
                         >
                             ×
@@ -57,8 +57,11 @@ export default function TagInput({ options, value, onChange, error }) {
                 ))}
             </div>
 
-            <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+            <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-end">
+                <div className="min-w-0 flex-1">
+                    <InputLabel htmlFor="existing-tag" value="Existing tag" />
                 <select
+                    id="existing-tag"
                     value={picked}
                     onChange={(event) => {
                         const name = event.target.value;
@@ -68,9 +71,8 @@ export default function TagInput({ options, value, onChange, error }) {
                             add(name);
                         }
                     }}
-                    aria-label="Existing tags"
                     disabled={full}
-                    className="w-full rounded-md border-gray-300 shadow-sm focus:border-brand focus:ring-brand disabled:opacity-50"
+                    className="mt-1 min-h-11 w-full rounded-md border-border bg-surface text-sm text-text shadow-sm focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50"
                 >
                     <option value="">Add an existing tag</option>
                     {remaining.map((tag) => (
@@ -79,8 +81,11 @@ export default function TagInput({ options, value, onChange, error }) {
                         </option>
                     ))}
                 </select>
-
+                </div>
+                <div className="min-w-0 flex-1">
+                    <InputLabel htmlFor="new-tag" value="New tag" />
                 <TextInput
+                    id="new-tag"
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
                     onKeyDown={(event) => {
@@ -93,15 +98,16 @@ export default function TagInput({ options, value, onChange, error }) {
                     aria-label="New tag"
                     brand
                     disabled={full}
-                    className="w-full"
                     maxLength={30}
+                    className="mt-1 w-full"
                 />
+                </div>
 
                 <button
                     type="button"
                     onClick={() => add(draft)}
                     disabled={full}
-                    className="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-widest text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2 disabled:opacity-25"
+                    className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border border-border bg-surface px-4 text-sm font-semibold text-text shadow-sm transition-colors duration-200 hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-50"
                 >
                     Add
                 </button>
