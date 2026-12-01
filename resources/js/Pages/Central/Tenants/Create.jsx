@@ -1,6 +1,7 @@
 import CustomDomainDnsHint from '@/Components/CustomDomainDnsHint';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
+import PageHeader from '@/Components/PageHeader';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
@@ -346,20 +347,17 @@ export default function Create({ steps, centralDomain, dnsTarget, draft, resumeS
     };
 
     return (
-        <CentralLayout
-            header={
-                <h2 className="text-xl font-semibold leading-tight text-gray-800">
-                    New tenant
-                </h2>
-            }
-        >
+        <CentralLayout>
             <Head title="New tenant" />
 
-            <div className="py-12">
-                <div className="mx-auto max-w-3xl space-y-6 px-4 sm:px-6 lg:px-8">
+            <div className="ui-page max-w-3xl">
+                    <PageHeader
+                        title="New tenant"
+                        description="Set up a workspace, its domain and its first admin."
+                    />
                     <ol
                         aria-label="Tenant creation progress"
-                        className="flex gap-x-6 overflow-x-auto bg-white px-4 py-4 shadow-sm sm:rounded-lg sm:px-6"
+                        className="flex flex-wrap gap-x-4 gap-y-2 rounded-lg border border-border bg-surface px-4 py-4 shadow-sm"
                     >
                         {steps.map((item, itemIndex) => (
                             <li
@@ -395,11 +393,11 @@ export default function Create({ steps, centralDomain, dnsTarget, draft, resumeS
                             )}
 
                             {step.key === 'review' ? (
-                                <PrimaryButton disabled={submitting}>
+                                <PrimaryButton processing={submitting}>
                                     Create tenant
                                 </PrimaryButton>
                             ) : (
-                                <PrimaryButton disabled={validating}>
+                                <PrimaryButton processing={validating}>
                                     Next
                                 </PrimaryButton>
                             )}
@@ -422,7 +420,6 @@ export default function Create({ steps, centralDomain, dnsTarget, draft, resumeS
                             </Link>
                         </div>
                     </form>
-                </div>
             </div>
         </CentralLayout>
     );

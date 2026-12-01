@@ -1,7 +1,18 @@
 import AuditTabs from '@/Components/AuditTabs';
+import InputLabel from '@/Components/InputLabel';
+import ListRegion from '@/Components/ListRegion';
+import PageHeader from '@/Components/PageHeader';
+import Pagination from '@/Components/Pagination';
+import ResponsiveTable from '@/Components/ResponsiveTable';
+import SecondaryButton from '@/Components/SecondaryButton';
+import StatusBadge from '@/Components/StatusBadge';
 import TextInput from '@/Components/TextInput';
 import CentralLayout from '@/Layouts/CentralLayout';
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { useListState } from '@/lib/useListState';
+import { Head, router, useForm } from '@inertiajs/react';
+
+const selectClass =
+    'min-h-11 w-full rounded-md border-border bg-surface text-sm text-text shadow-sm focus:border-focus focus:outline-none focus-visible:ring-2 focus-visible:ring-focus';
 
 export default function Index({ logs, filters, tenants }) {
     const { data, setData, get, processing } = useForm({
@@ -10,6 +21,12 @@ export default function Index({ logs, filters, tenants }) {
         status: filters.status ?? 'all',
         search: filters.search ?? '',
     });
+    const filtered =
+        (filters.tenant ?? '') !== '' ||
+        (filters.context ?? 'all') !== 'all' ||
+        (filters.status ?? 'all') !== 'all' ||
+        (filters.search ?? '') !== '';
+    const list = useListState(logs.data.length);
 
     const apply = (next) => {
         const query = { ...data, ...next };
@@ -30,31 +47,31 @@ export default function Index({ logs, filters, tenants }) {
         });
     };
 
+    const clear = () => {
+        const query = { tenant: '', context: 'all', status: 'all', search: '' };
+        setData(query);
+        router.get(route('central.impersonations.index'), query, {
+            preserveState: true,
+            replace: true,
+        });
+    };
+
     return (
-        <CentralLayout
-            header={
-                <h2 className="text-xl font-semibold leading-tight text-gray-800">
-                    Audit log
-                </h2>
-            }
-        >
+        <CentralLayout>
             <Head title="Audit log" />
 
-            <div className="py-12">
-                <div className="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
-                    <AuditTabs current="impersonation" />
+            <div className="ui-page">
+                <PageHeader title="Audit log" description="Who signed in as someone else, and how that ended." />
+                <AuditTabs current="impersonation" />
 
-                    <form
-                        onSubmit={submit}
-                        className="flex flex-col gap-3 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:rounded-lg"
-                    >
+                <form onSubmit={submit} className="ui-card grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-5">
+                    <div>
+                        <InputLabel htmlFor="audit-tenant" value="Tenant" />
                         <select
+                            id="audit-tenant"
                             value={data.tenant}
-                            onChange={(event) =>
-                                apply({ tenant: event.target.value })
-                            }
-                            aria-label="Tenant"
-                            className="rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                            onChange={(event) => apply({ tenant: event.target.value })}
+                            className={`mt-1 ${selectClass}`}
                         >
                             <option value="">All tenants</option>
                             {tenants.map((tenant) => (
@@ -63,247 +80,155 @@ export default function Index({ logs, filters, tenants }) {
                                 </option>
                             ))}
                         </select>
+                    </div>
 
+                    <div>
+                        <InputLabel htmlFor="audit-context" value="Context" />
                         <select
+                            id="audit-context"
                             value={data.context}
-                            onChange={(event) =>
-                                apply({ context: event.target.value })
-                            }
-                            aria-label="Context"
-                            className="rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                            onChange={(event) => apply({ context: event.target.value })}
+                            className={`mt-1 ${selectClass}`}
                         >
                             <option value="all">All contexts</option>
                             <option value="central">Central</option>
                             <option value="tenant">Tenant</option>
                         </select>
+                    </div>
 
+                    <div>
+                        <InputLabel htmlFor="audit-status" value="Status" />
                         <select
+                            id="audit-status"
                             value={data.status}
-                            onChange={(event) =>
-                                apply({ status: event.target.value })
-                            }
-                            aria-label="Status"
-                            className="rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                            onChange={(event) => apply({ status: event.target.value })}
+                            className={`mt-1 ${selectClass}`}
                         >
                             <option value="all">All statuses</option>
                             <option value="open">Open</option>
                             <option value="ended">Ended</option>
                         </select>
+                    </div>
 
+                    <div className="md:col-span-2 xl:col-span-1">
+                        <InputLabel htmlFor="audit-search" value="Search" />
                         <TextInput
+                            id="audit-search"
                             value={data.search}
-                            onChange={(event) =>
-                                setData('search', event.target.value)
-                            }
-                            placeholder="Search name or email"
-                            aria-label="Search impersonator or target"
-                            className="w-full"
+                            onChange={(event) => setData('search', event.target.value)}
+                            placeholder="Name or email"
+                            className="mt-1 w-full"
                         />
+                    </div>
 
-                        <button
-                            type="submit"
-                            disabled={processing}
-                            className="inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-widest text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:opacity-25"
-                        >
+                    <div className="flex items-end">
+                        <SecondaryButton type="submit" processing={processing} className="w-full">
                             Search
-                        </button>
-                    </form>
+                        </SecondaryButton>
+                    </div>
+                </form>
 
-                    <div className="overflow-hidden bg-white shadow-sm sm:rounded-lg">
-                        <div className="overflow-x-auto">
-                            <table className="min-w-full divide-y divide-gray-200 text-sm">
-                                <thead className="bg-gray-50 text-left text-xs uppercase tracking-wider text-gray-500">
-                                    <tr>
-                                        <th className="px-4 py-3 font-medium">
-                                            Started
-                                        </th>
-                                        <th className="px-4 py-3 font-medium">
-                                            Ended
-                                        </th>
-                                        <th className="px-4 py-3 font-medium">
-                                            Duration
-                                        </th>
-                                        <th className="px-4 py-3 font-medium">
-                                            Real actor
-                                        </th>
-                                        <th className="px-4 py-3 font-medium">
-                                            Who
-                                        </th>
-                                        <th className="px-4 py-3 font-medium">
-                                            Whom
-                                        </th>
-                                        <th className="px-4 py-3 font-medium">
-                                            Tenant
-                                        </th>
-                                        <th className="px-4 py-3 font-medium">
-                                            Context
-                                        </th>
-                                        <th className="px-4 py-3 font-medium">
-                                            Depth
-                                        </th>
-                                        <th className="px-4 py-3 font-medium">
-                                            How it ended
-                                        </th>
-                                        <th className="px-4 py-3 font-medium">
-                                            IP address
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-gray-200 bg-white">
-                                    {logs.data.length === 0 && (
-                                        <tr>
-                                            <td
-                                                colSpan="11"
-                                                className="px-4 py-8 text-center text-gray-500"
-                                            >
-                                                No impersonations match.
-                                            </td>
-                                        </tr>
-                                    )}
-
-                                    {logs.data.map((log) => (
-                                        <tr key={log.id}>
-                                            <td className="whitespace-nowrap px-4 py-4 text-gray-700">
-                                                {log.started_at}
-                                            </td>
-                                            <td className="whitespace-nowrap px-4 py-4">
-                                                {log.open ? (
-                                                    <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
-                                                        {log.ended_label}
-                                                    </span>
-                                                ) : (
-                                                    <span className="text-gray-700">
-                                                        {log.ended_at}
-                                                    </span>
-                                                )}
-                                            </td>
-                                            <td className="whitespace-nowrap px-4 py-4 text-gray-700">
-                                                {log.duration ?? '—'}
-                                            </td>
-                                            <td className="px-4 py-4">
-                                                {log.real_actor_name ? (
-                                                    <>
-                                                        <div className="font-medium text-gray-900">
-                                                            {log.real_actor_name}
-                                                        </div>
-                                                        <div className="break-all text-gray-500">
-                                                            {log.real_actor_email}
-                                                        </div>
-                                                        {log.real_actor_label && (
-                                                            <div className="mt-1">
-                                                                <Badge>
-                                                                    {log.real_actor_label}
-                                                                </Badge>
-                                                            </div>
-                                                        )}
-                                                    </>
-                                                ) : (
-                                                    <span className="text-gray-500">—</span>
-                                                )}
-                                            </td>
-                                            <td className={`px-4 py-4 ${log.via ? 'border-l-4 border-amber-300' : ''}`}>
-                                                {log.via && (
-                                                    <div className="mb-1 break-words text-xs text-gray-600">
-                                                        {log.via}
+                <div className="ui-card">
+                    <ListRegion
+                        status={list.status}
+                        onRetry={list.retry}
+                        emptyTitle={filtered ? 'No impersonations match these filters' : 'No impersonations yet'}
+                        emptyMessage={
+                            filtered
+                                ? 'Try a different tenant, context, status or search.'
+                                : 'Sessions appear here when someone signs in as another person.'
+                        }
+                        emptyAction={filtered ? { label: 'Clear filters', onClick: clear } : undefined}
+                    >
+                        <ResponsiveTable
+                            caption="Impersonation log"
+                            rows={logs.data}
+                            rowKey={(log) => log.id}
+                            columns={[
+                                { key: 'started', header: 'Started', cell: (log) => log.started_at },
+                                {
+                                    key: 'ended',
+                                    header: 'Ended',
+                                    cell: (log) =>
+                                        log.open ? (
+                                            <StatusBadge status="open" label={log.ended_label} />
+                                        ) : (
+                                            log.ended_at
+                                        ),
+                                },
+                                { key: 'duration', header: 'Duration', cell: (log) => log.duration ?? '—' },
+                                {
+                                    key: 'actor',
+                                    header: 'Real actor',
+                                    cell: (log) =>
+                                        log.real_actor_name ? (
+                                            <>
+                                                <div className="font-medium">{log.real_actor_name}</div>
+                                                <div className="break-all text-muted">{log.real_actor_email}</div>
+                                                {log.real_actor_label && (
+                                                    <div className="mt-1">
+                                                        <StatusBadge tone="user" label={log.real_actor_label} />
                                                     </div>
                                                 )}
-                                                <div className="font-medium text-gray-900">
-                                                    {log.impersonator_name}
-                                                </div>
-                                                <div className="text-gray-500">
-                                                    {log.impersonator_email}
-                                                </div>
-                                                <div className="mt-1">
-                                                    <Badge>
-                                                        {log.impersonator_label}
-                                                    </Badge>
-                                                </div>
-                                            </td>
-                                            <td className="px-4 py-4">
-                                                <div className="font-medium text-gray-900">
-                                                    {log.target_name}
-                                                </div>
-                                                <div className="mt-1">
-                                                    <Badge>
-                                                        {log.target_role_label}
-                                                    </Badge>
-                                                </div>
-                                            </td>
-                                            <td className="px-4 py-4">
-                                                <div className="text-gray-900">
-                                                    {log.tenant_name}
-                                                </div>
-                                                <div className="text-xs text-gray-500">
-                                                    {log.tenant_id}
-                                                </div>
-                                            </td>
-                                            <td className="px-4 py-4">
-                                                <Badge>{log.context_label}</Badge>
-                                            </td>
-                                            <td className="whitespace-nowrap px-4 py-4 text-gray-700">
-                                                {log.depth}
-                                            </td>
-                                            <td className="whitespace-nowrap px-4 py-4 text-gray-700">
-                                                {log.ended_reason_label ?? '—'}
-                                            </td>
-                                            <td className="whitespace-nowrap px-4 py-4 text-gray-700">
-                                                {log.ip_address ?? '—'}
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <Pagination links={logs.links} />
-                    </div>
+                                            </>
+                                        ) : (
+                                            '—'
+                                        ),
+                                },
+                                {
+                                    key: 'who',
+                                    header: 'Who',
+                                    cell: (log) => (
+                                        <div className={log.via ? 'border-l-4 border-warning ps-3' : ''}>
+                                            {log.via && <div className="mb-1 break-words text-xs text-muted">{log.via}</div>}
+                                            <div className="font-medium">{log.impersonator_name}</div>
+                                            <div className="break-all text-muted">{log.impersonator_email}</div>
+                                            <div className="mt-1">
+                                                <StatusBadge tone="user" label={log.impersonator_label} />
+                                            </div>
+                                        </div>
+                                    ),
+                                },
+                                {
+                                    key: 'whom',
+                                    header: 'Whom',
+                                    cell: (log) => (
+                                        <>
+                                            <div className="font-medium">{log.target_name}</div>
+                                            <div className="mt-1">
+                                                <StatusBadge tone="user" label={log.target_role_label} />
+                                            </div>
+                                        </>
+                                    ),
+                                },
+                                {
+                                    key: 'tenant',
+                                    header: 'Tenant',
+                                    cell: (log) => (
+                                        <>
+                                            <div>{log.tenant_name}</div>
+                                            <div className="text-xs text-muted">{log.tenant_id}</div>
+                                        </>
+                                    ),
+                                },
+                                {
+                                    key: 'context',
+                                    header: 'Context',
+                                    cell: (log) => <StatusBadge tone="user" label={log.context_label} />,
+                                },
+                                { key: 'depth', header: 'Depth', cell: (log) => log.depth },
+                                {
+                                    key: 'reason',
+                                    header: 'How it ended',
+                                    cell: (log) => log.ended_reason_label ?? '—',
+                                },
+                                { key: 'ip', header: 'IP address', cell: (log) => log.ip_address ?? '—' },
+                            ]}
+                        />
+                    </ListRegion>
+                    {list.status === 'ready' && <Pagination links={logs.links} />}
                 </div>
             </div>
         </CentralLayout>
-    );
-}
-
-function Badge({ children }) {
-    return (
-        <span className="inline-flex rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700">
-            {children}
-        </span>
-    );
-}
-
-function Pagination({ links }) {
-    if (!links || links.length <= 3) {
-        return null;
-    }
-
-    return (
-        <nav
-            className="flex flex-wrap gap-1 border-t border-gray-200 px-6 py-3"
-            aria-label="Pagination"
-        >
-            {links.map((link, index) =>
-                link.url ? (
-                    <Link
-                        key={index}
-                        href={link.url}
-                        preserveScroll
-                        preserveState
-                        className={
-                            'rounded px-3 py-1 text-sm ' +
-                            (link.active
-                                ? 'bg-gray-800 text-white'
-                                : 'text-gray-700 hover:bg-gray-100')
-                        }
-                        dangerouslySetInnerHTML={{ __html: link.label }}
-                    />
-                ) : (
-                    <span
-                        key={index}
-                        className="rounded px-3 py-1 text-sm text-gray-400"
-                        dangerouslySetInnerHTML={{ __html: link.label }}
-                    />
-                ),
-            )}
-        </nav>
     );
 }

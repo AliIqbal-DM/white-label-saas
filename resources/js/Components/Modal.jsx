@@ -43,7 +43,7 @@ export default function Modal({
                     leaveFrom="opacity-100"
                     leaveTo="opacity-0"
                 >
-                    <div className="absolute inset-0 bg-text/40" />
+                    <div className="absolute inset-0 bg-slate-950/40" />
                 </TransitionChild>
 
                 <TransitionChild
