@@ -16,9 +16,13 @@ use Stancl\Tenancy\Database\Models\Tenant as BaseTenant;
 
 /**
  * A tenant owns one database and one or more domains.
- * Creating a tenant runs the package default: create that database, then migrate it.
+ * The database, migrations, first admin, and branding are applied by
+ * App\Jobs\ProvisionTenantJob, not while the tenant row is saved.
  *
  * @property TenantStatus $status
+ * @property string|null $provisioning_step
+ * @property string|null $provisioning_error
+ * @property Carbon|null $provisioned_at
  * @property Carbon|null $suspended_at
  * @property-read Domain|null $primaryDomain
  */
@@ -40,6 +44,9 @@ class Tenant extends BaseTenant implements TenantWithDatabase
             'name',
             'status',
             'suspended_at',
+            'provisioning_step',
+            'provisioning_error',
+            'provisioned_at',
             'created_at',
             'updated_at',
         ];
@@ -50,6 +57,7 @@ class Tenant extends BaseTenant implements TenantWithDatabase
         return [
             'status' => TenantStatus::class,
             'suspended_at' => 'datetime',
+            'provisioned_at' => 'datetime',
         ];
     }
 
@@ -72,6 +80,16 @@ class Tenant extends BaseTenant implements TenantWithDatabase
     public function isSuspended(): bool
     {
         return $this->status === TenantStatus::Suspended;
+    }
+
+    public function isProvisioning(): bool
+    {
+        return $this->status === TenantStatus::Provisioning;
+    }
+
+    public function isFailed(): bool
+    {
+        return $this->status === TenantStatus::Failed;
     }
 
     public function branding(): HasOne
