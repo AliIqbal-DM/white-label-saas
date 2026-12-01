@@ -383,7 +383,7 @@ class ProvisionTenantTest extends TenantTestCase
 
         $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
             ->from(route('central.tenants.show', $tenant))
-            ->post(route('central.tenants.users.impersonate', [$tenant, 1]))
+            ->post(route('central.tenants.impersonate-owner', $tenant))
             ->assertRedirect(route('central.tenants.show', $tenant))
             ->assertSessionHas('error', 'This tenant is not active yet.');
 
@@ -393,7 +393,7 @@ class ProvisionTenantTest extends TenantTestCase
 
         $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
             ->from(route('central.tenants.show', $tenant))
-            ->post(route('central.tenants.users.impersonate', [$tenant, 1]))
+            ->post(route('central.tenants.impersonate-owner', $tenant))
             ->assertSessionHas('error', 'This tenant is not active yet.');
     }
 

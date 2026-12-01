@@ -244,7 +244,7 @@ class TenantImpersonationTest extends TenantTestCase
         $this->assertSame('http://acme.platform.test/admin/users', $session['return_url']);
     }
 
-    public function test_a_central_impersonation_cannot_start_a_tenant_one(): void
+    public function test_an_owner_impersonated_by_central_can_impersonate_a_user(): void
     {
         $tenant = $this->createTenant('acme', 'acme.platform.test', [
             'name' => 'Ada',
@@ -265,17 +265,16 @@ class TenantImpersonationTest extends TenantTestCase
 
         $redeem = $this->redeemCentral($central, $tenant, $adminId);
 
-        $this->replaySession($redeem)
+        $started = $this->replaySession($redeem)
             ->post($this->impersonateUrl($memberId))
-            ->assertForbidden();
+            ->assertRedirect('http://acme.platform.test/app');
 
-        $this->replaySession($redeem)
-            ->get('http://acme.platform.test/admin')
+        $this->replaySession($started)
+            ->get('http://acme.platform.test/app')
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->where('auth.user.email', 'ada@acme.test'));
+            ->assertInertia(fn (Assert $page) => $page->where('auth.user.email', 'bea@acme.test'));
 
-        $this->assertSame(1, ImpersonationLog::query()->count());
-        $this->assertSame(ImpersonationContext::Central, ImpersonationLog::query()->firstOrFail()->context);
+        $this->assertSame(2, ImpersonationLog::query()->count());
     }
 
     public function test_a_tenant_impersonation_is_cancelled_when_it_cannot_be_recorded(): void
@@ -291,14 +290,15 @@ class TenantImpersonationTest extends TenantTestCase
         $started = $this->replaySession($login)
             ->post($this->impersonateUrl($memberId));
 
-        $started->assertRedirect('http://acme.platform.test/login');
+        $started->assertRedirect('http://acme.platform.test/admin/users');
         $started->assertSessionHas('error', 'The impersonation could not be recorded, so it was cancelled.');
-        $this->assertGuest('tenant');
+        $started->assertSessionMissing('impersonation_stack');
         $this->assertSame(0, ImpersonationLog::query()->count());
 
         $this->replaySession($started)
             ->get('http://acme.platform.test/admin')
-            ->assertRedirect(route('tenant.login'));
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('auth.user.email', 'ada@acme.test'));
     }
 
     public function test_stop_restores_exactly_the_original_admin(): void
@@ -321,7 +321,7 @@ class TenantImpersonationTest extends TenantTestCase
             ->post('http://acme.platform.test/impersonation/stop');
 
         $stop->assertRedirect('http://acme.platform.test/admin/users');
-        $stop->assertSessionMissing('impersonation');
+        $stop->assertSessionMissing('impersonation_stack');
 
         $sessionId = $stop->getCookie(config('session.cookie'))->getValue();
         $tenant->run(function () use ($sessionId, $adminId) {
@@ -400,7 +400,7 @@ class TenantImpersonationTest extends TenantTestCase
         );
 
         $logout->assertRedirect('http://acme.platform.test/login');
-        $logout->assertSessionMissing('impersonation');
+        $logout->assertSessionMissing('impersonation_stack');
         $this->assertGuest('tenant');
 
         $this->replaySession($logout)
@@ -590,8 +590,11 @@ class TenantImpersonationTest extends TenantTestCase
 
     private function redeemCentral(CentralAdmin $admin, Tenant $tenant, int $userId): TestResponse
     {
+        $this->markOwner($tenant);
+        $this->discardSession();
+
         $response = $this->actingAs($admin, 'central')->post(
-            route('central.tenants.users.impersonate', ['tenant' => $tenant, 'user' => $userId]),
+            route('central.tenants.impersonate-owner', $tenant),
             [],
             ['X-Inertia' => 'true'],
         );
@@ -636,8 +639,9 @@ class TenantImpersonationTest extends TenantTestCase
 
         $data = unserialize(base64_decode($payload));
         $this->assertIsArray($data);
-        $this->assertIsArray($data['impersonation'] ?? null);
+        $this->assertIsArray($data['impersonation_stack'] ?? null);
+        $this->assertNotEmpty($data['impersonation_stack']);
 
-        return $data['impersonation'];
+        return $data['impersonation_stack'][array_key_last($data['impersonation_stack'])];
     }
 }

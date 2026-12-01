@@ -6,7 +6,6 @@ use App\Enums\CentralRole;
 use App\Enums\ImpersonationContext;
 use App\Enums\ImpersonationEndReason;
 use App\Enums\ImpersonatorType;
-use App\Enums\TenantRole;
 use App\Events\ImpersonationStarted;
 use App\Models\CentralAdmin;
 use App\Models\ImpersonationLog;
@@ -31,20 +30,14 @@ class ImpersonationAuditTest extends TenantTestCase
             'email' => 'ada@acme.test',
         ]);
         $tenant->update(['name' => 'Acme Incorporated']);
-        $beaId = $tenant->run(function () {
-            return User::factory()->user()->create([
-                'name' => 'Bea Member',
-                'email' => 'bea@acme.test',
-                'role' => TenantRole::User,
-            ])->id;
-        });
+        $adaId = (int) $tenant->run(fn () => User::query()->where('email', 'ada@acme.test')->value('id'));
         $admin = CentralAdmin::factory()->create([
             'name' => 'Sam Support',
             'email' => 'sam@platform.test',
             'role' => CentralRole::Support,
         ]);
 
-        $url = $this->start($admin, $tenant, (int) $beaId);
+        $url = $this->start($admin, $tenant, $adaId);
 
         $redeem = $this->withServerVariables([
             'REMOTE_ADDR' => '203.0.113.44',
@@ -65,10 +58,16 @@ class ImpersonationAuditTest extends TenantTestCase
         $this->assertSame($admin->id, $log->impersonator_id);
         $this->assertSame('Sam Support', $log->impersonator_name);
         $this->assertSame('sam@platform.test', $log->impersonator_email);
-        $this->assertSame((string) $beaId, $log->target_user_id);
-        $this->assertSame('Bea Member', $log->target_name);
-        $this->assertSame('bea@acme.test', $log->target_email);
-        $this->assertSame('user', $log->target_role);
+        $this->assertSame((string) $adaId, $log->target_user_id);
+        $this->assertSame('Ada', $log->target_name);
+        $this->assertSame('ada@acme.test', $log->target_email);
+        $this->assertSame('admin', $log->target_role);
+        $this->assertSame(1, $log->depth);
+        $this->assertNull($log->parent_log_id);
+        $this->assertSame(ImpersonatorType::CentralAdmin, $log->real_actor_type);
+        $this->assertSame($admin->id, $log->real_actor_id);
+        $this->assertSame('Sam Support', $log->real_actor_name);
+        $this->assertSame('sam@platform.test', $log->real_actor_email);
         $this->assertTrue($log->started_at->equalTo($session['started_at']));
         $this->assertNull($log->ended_at);
         $this->assertNull($log->ended_reason);
@@ -84,27 +83,22 @@ class ImpersonationAuditTest extends TenantTestCase
             'email' => 'ada@acme.test',
         ]);
         $tenant->update(['name' => 'Acme Incorporated']);
-        $beaId = $tenant->run(function () {
-            return User::factory()->user()->create([
-                'name' => 'Bea Member',
-                'email' => 'bea@acme.test',
-            ])->id;
-        });
+        $adaId = (int) $tenant->run(fn () => User::query()->where('email', 'ada@acme.test')->value('id'));
         $admin = CentralAdmin::factory()->create([
             'name' => 'Sam Support',
             'email' => 'sam@platform.test',
             'role' => CentralRole::Support,
         ]);
 
-        $this->get($this->start($admin, $tenant, (int) $beaId))
+        $this->get($this->start($admin, $tenant, $adaId))
             ->assertRedirect('http://acme.platform.test');
 
         $logId = ImpersonationLog::query()->value('id');
         $this->assertNotNull($logId);
 
-        $tenant->run(function () use ($beaId) {
-            User::query()->whereKey($beaId)->delete();
-            $this->assertNull(User::query()->find($beaId));
+        $tenant->run(function () use ($adaId) {
+            User::query()->whereKey($adaId)->delete();
+            $this->assertNull(User::query()->find($adaId));
         });
 
         if (tenancy()->initialized) {
@@ -119,9 +113,9 @@ class ImpersonationAuditTest extends TenantTestCase
         $this->assertNotNull($log);
         $this->assertSame('acme', $log->tenant_id);
         $this->assertSame('Acme Incorporated', $log->tenant_name);
-        $this->assertSame('Bea Member', $log->target_name);
-        $this->assertSame('bea@acme.test', $log->target_email);
-        $this->assertSame((string) $beaId, $log->target_user_id);
+        $this->assertSame('Ada', $log->target_name);
+        $this->assertSame('ada@acme.test', $log->target_email);
+        $this->assertSame((string) $adaId, $log->target_user_id);
     }
 
     public function test_stop_sets_ended_at_and_reason_stopped(): void
@@ -132,7 +126,7 @@ class ImpersonationAuditTest extends TenantTestCase
             ->post('http://acme.platform.test/impersonation/stop');
 
         $stop->assertRedirect(central_url('/tenants/acme'));
-        $stop->assertSessionMissing('impersonation');
+        $stop->assertSessionMissing('impersonation_stack');
 
         $log = ImpersonationLog::query()->firstOrFail();
 
@@ -152,9 +146,8 @@ class ImpersonationAuditTest extends TenantTestCase
             ['X-Inertia' => 'true'],
         );
 
-        $logout->assertStatus(409);
-        $this->assertSame(central_url('/tenants/acme'), $logout->headers->get('X-Inertia-Location'));
-        $logout->assertSessionMissing('impersonation');
+        $logout->assertRedirect('http://acme.platform.test/login');
+        $logout->assertSessionMissing('impersonation_stack');
 
         $log = ImpersonationLog::query()->firstOrFail();
 
@@ -203,7 +196,7 @@ class ImpersonationAuditTest extends TenantTestCase
         $redeem->assertSessionHas('error', 'The impersonation could not be recorded, so it was cancelled.');
         $this->assertGuest('tenant');
         $this->assertSame(0, ImpersonationLog::query()->count());
-        $this->assertArrayNotHasKey('impersonation', $this->sessionPayload($tenant, $redeem));
+        $this->assertArrayNotHasKey('impersonation_stack', $this->sessionPayload($tenant, $redeem));
 
         $this->replaySession($redeem)
             ->get('http://acme.platform.test/login')
@@ -229,7 +222,7 @@ class ImpersonationAuditTest extends TenantTestCase
             ->get('http://acme.platform.test/admin');
 
         $expired->assertRedirect(central_url('/tenants/acme'));
-        $expired->assertSessionMissing('impersonation');
+        $expired->assertSessionMissing('impersonation_stack');
 
         $log = ImpersonationLog::query()->firstOrFail();
         $this->assertSame(ImpersonationEndReason::Expired, $log->ended_reason);
@@ -424,7 +417,8 @@ class ImpersonationAuditTest extends TenantTestCase
         $tenant->run(function () use ($sessionId) {
             $payload = DB::table('sessions')->where('id', $sessionId)->value('payload');
             $data = unserialize(base64_decode((string) $payload));
-            unset($data['impersonation']['audit_log_id']);
+            $index = array_key_last($data['impersonation_stack']);
+            unset($data['impersonation_stack'][$index]['audit_log_id']);
 
             DB::table('sessions')->where('id', $sessionId)->update([
                 'payload' => base64_encode(serialize($data)),
@@ -447,8 +441,11 @@ class ImpersonationAuditTest extends TenantTestCase
 
     private function start(CentralAdmin $admin, Tenant $tenant, int $userId): string
     {
+        $this->markOwner($tenant);
+        $this->discardSession();
+
         $response = $this->actingAs($admin, 'central')->post(
-            route('central.tenants.users.impersonate', ['tenant' => $tenant, 'user' => $userId]),
+            route('central.tenants.impersonate-owner', $tenant),
             [],
             ['X-Inertia' => 'true'],
         );
@@ -486,9 +483,10 @@ class ImpersonationAuditTest extends TenantTestCase
     private function impersonation(Tenant $tenant, TestResponse $response): array
     {
         $data = $this->sessionPayload($tenant, $response);
-        $this->assertIsArray($data['impersonation'] ?? null);
+        $this->assertIsArray($data['impersonation_stack'] ?? null);
+        $this->assertNotEmpty($data['impersonation_stack']);
 
-        return $data['impersonation'];
+        return $data['impersonation_stack'][array_key_last($data['impersonation_stack'])];
     }
 
     /**

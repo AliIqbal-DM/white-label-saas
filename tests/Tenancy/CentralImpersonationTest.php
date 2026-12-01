@@ -67,10 +67,14 @@ class CentralImpersonationTest extends TenantTestCase
             $admin = $this->admin($role, 'Ada '.$role->value);
 
             $this->actingAs($admin, 'central')
-                ->get(route('central.tenants.users.impersonate', [$tenant, $userId]))
+                ->get(route('central.tenants.impersonate-owner', $tenant))
                 ->assertMethodNotAllowed();
 
-            $url = $this->start($admin, $tenant, $userId);
+            $this->actingAs($admin, 'central')
+                ->post('http://platform.test/tenants/'.$tenant->id.'/users/'.$userId.'/impersonate')
+                ->assertNotFound();
+
+            $url = $this->start($admin, $tenant);
             $scheme = parse_url((string) config('app.url'), PHP_URL_SCHEME);
 
             $this->assertStringStartsWith($scheme.'://acme.platform.test/impersonate/', $url);
@@ -91,9 +95,8 @@ class CentralImpersonationTest extends TenantTestCase
     public function test_guests_cannot_start_an_impersonation(): void
     {
         $tenant = $this->createTenant('acme', 'acme.platform.test');
-        $userId = $this->userId($tenant, 'admin@example.com');
 
-        $this->post(route('central.tenants.users.impersonate', [$tenant, $userId]))
+        $this->post(route('central.tenants.impersonate-owner', $tenant))
             ->assertRedirect(route('central.login'));
 
         $this->assertDatabaseCount('tenant_user_impersonation_tokens', 0, $this->centralConnection());
@@ -103,39 +106,26 @@ class CentralImpersonationTest extends TenantTestCase
     {
         $tenant = $this->createTenant('acme', 'acme.platform.test');
         $tenant->update(['status' => TenantStatus::Suspended]);
-        $userId = $this->userId($tenant, 'admin@example.com');
 
         $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
             ->from(route('central.tenants.show', $tenant))
-            ->post(route('central.tenants.users.impersonate', [$tenant, $userId]))
+            ->post(route('central.tenants.impersonate-owner', $tenant))
             ->assertRedirect(route('central.tenants.show', $tenant))
             ->assertSessionHas('error', 'Reactivate this tenant first.');
 
         $this->assertDatabaseCount('tenant_user_impersonation_tokens', 0, $this->centralConnection());
     }
 
-    public function test_a_user_missing_from_that_tenant_is_refused(): void
+    public function test_a_tenant_with_no_owner_is_refused(): void
     {
         $acme = $this->createTenant('acme', 'acme.platform.test');
-        $globex = $this->createTenant('globex', 'globex.platform.test');
-        $globexOnly = $globex->run(function () {
-            return User::factory()->create([
-                'name' => 'Globex Only',
-                'email' => 'only@globex.test',
-            ])->id;
-        });
+        $acme->run(fn () => User::query()->update(['is_owner' => false]));
 
-        $admin = $this->admin(CentralRole::Support);
-
-        foreach ([$globexOnly, 99999] as $userId) {
-            $this->assertNull($acme->run(fn () => User::query()->find($userId)));
-
-            $this->actingAs($admin, 'central')
-                ->from(route('central.tenants.show', $acme))
-                ->post(route('central.tenants.users.impersonate', [$acme, $userId]))
-                ->assertRedirect(route('central.tenants.show', $acme))
-                ->assertSessionHas('error', 'That user does not exist.');
-        }
+        $this->actingAs($this->admin(CentralRole::Support), 'central')
+            ->from(route('central.tenants.show', $acme))
+            ->post(route('central.tenants.impersonate-owner', $acme))
+            ->assertRedirect(route('central.tenants.show', $acme))
+            ->assertSessionHas('error', 'This tenant has no owner.');
 
         $this->assertDatabaseCount('tenant_user_impersonation_tokens', 0, $this->centralConnection());
     }
@@ -228,15 +218,9 @@ class CentralImpersonationTest extends TenantTestCase
             'name' => 'Ada',
             'email' => 'ada@acme.test',
         ]);
-        $beaId = $tenant->run(function () {
-            return User::factory()->user()->create([
-                'name' => 'Bea',
-                'email' => 'bea@acme.test',
-                'password' => 'password',
-            ])->id;
-        });
         $admin = $this->admin(CentralRole::SuperAdmin, 'Ada Central');
-        $url = $this->start($admin, $tenant, $beaId);
+        $ownerId = $this->userId($tenant, 'ada@acme.test');
+        $url = $this->start($admin, $tenant);
 
         $guest = $this->get('http://acme.platform.test/login');
         $before = $guest->getCookie(config('session.cookie'))->getValue();
@@ -264,14 +248,15 @@ class CentralImpersonationTest extends TenantTestCase
             'impersonator_id' => $admin->id,
             'impersonator_name' => 'Ada Central',
             'impersonator_email' => $admin->email,
-            'target_user_id' => (string) $beaId,
+            'target_user_id' => (string) $ownerId,
+            'target_name' => 'Ada',
             'context' => 'central',
         ], collect($session)->except(['started_at', 'audit_log_id'])->all());
         $this->assertNotSame('', $session['started_at']);
 
-        Event::assertDispatched(ImpersonationStarted::class, function (ImpersonationStarted $event) use ($admin, $beaId, $session) {
+        Event::assertDispatched(ImpersonationStarted::class, function (ImpersonationStarted $event) use ($admin, $ownerId, $session) {
             return $event->tenantId === 'acme'
-                && $event->targetUserId === (string) $beaId
+                && $event->targetUserId === (string) $ownerId
                 && $event->impersonatorType === 'central_admin'
                 && $event->impersonatorId === $admin->id
                 && $event->context === 'central'
@@ -279,11 +264,11 @@ class CentralImpersonationTest extends TenantTestCase
         });
 
         $this->replaySession($redeem)
-            ->get('http://acme.platform.test/app')
+            ->get('http://acme.platform.test/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('auth.user.email', 'bea@acme.test')
-                ->where('auth.user.name', 'Bea'));
+                ->where('auth.user.email', 'ada@acme.test')
+                ->where('auth.user.name', 'Ada'));
 
         $this->defaultCookies = [];
         $this->unencryptedCookies = [];
@@ -400,17 +385,11 @@ class CentralImpersonationTest extends TenantTestCase
             'name' => 'Ada',
             'email' => 'ada@acme.test',
         ]);
-        $beaId = $tenant->run(function () {
-            return User::factory()->user()->create([
-                'name' => 'Bea',
-                'email' => 'bea@acme.test',
-            ])->id;
-        });
         $admin = $this->admin(CentralRole::SuperAdmin);
         $adaId = $this->userId($tenant, 'ada@acme.test');
         $redeem = $this->redeem($admin, $tenant, $adaId);
 
-        $second = app(StartCentralImpersonation::class)($admin, $tenant, (string) $beaId);
+        $second = app(StartCentralImpersonation::class)($admin, $tenant);
         $secondToken = basename((string) parse_url($second, PHP_URL_PATH));
 
         $this->replaySession($redeem)
@@ -420,7 +399,7 @@ class CentralImpersonationTest extends TenantTestCase
 
         $this->assertDatabaseHas('tenant_user_impersonation_tokens', [
             'token' => $secondToken,
-            'user_id' => (string) $beaId,
+            'user_id' => (string) $adaId,
         ], $this->centralConnection());
 
         $this->replaySession($redeem)
@@ -454,7 +433,7 @@ class CentralImpersonationTest extends TenantTestCase
         );
         $inertia->assertStatus(409);
         $this->assertSame(central_url('/tenants/acme'), $inertia->headers->get('X-Inertia-Location'));
-        $stop->assertSessionMissing('impersonation');
+        $stop->assertSessionMissing('impersonation_stack');
 
         Event::assertDispatched(ImpersonationEnded::class, function (ImpersonationEnded $event) use ($admin, $userId) {
             return $event->tenantId === 'acme'
@@ -701,8 +680,8 @@ class CentralImpersonationTest extends TenantTestCase
         $logout = $this->replaySession($redeem)
             ->post('http://acme.platform.test/logout');
 
-        $logout->assertRedirect(central_url('/tenants/acme'));
-        $logout->assertSessionMissing('impersonation');
+        $logout->assertRedirect('http://acme.platform.test/login');
+        $logout->assertSessionMissing('impersonation_stack');
         Event::assertDispatchedTimes(ImpersonationEnded::class, 1);
 
         $this->replaySession($logout)
@@ -760,9 +739,12 @@ class CentralImpersonationTest extends TenantTestCase
             ->get('http://acme.platform.test/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('impersonation.name', 'Ada Lovelace')
-                ->where('impersonation.role', 'admin')
-                ->where('impersonation.impersonator', 'Sam Support'));
+                ->where('impersonation.chain', [
+                    ['name' => 'Sam Support', 'kind' => 'central'],
+                    ['name' => 'Ada Lovelace', 'kind' => 'admin'],
+                ])
+                ->where('impersonation.canStop', true)
+                ->where('impersonation.stopLabel', 'Back to central admin'));
     }
 
     public function test_account_and_user_pages_carry_impersonation_for_the_notices(): void
@@ -779,16 +761,18 @@ class CentralImpersonationTest extends TenantTestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Tenant/Account/Edit')
-                ->where('impersonation.name', 'Ada')
-                ->where('impersonation.impersonator', 'Sam Support'));
+                ->where('impersonation.chain.0.name', 'Sam Support')
+                ->where('impersonation.chain.0.kind', 'central')
+                ->where('impersonation.chain.1.name', 'Ada')
+                ->where('impersonation.stopLabel', 'Back to central admin'));
 
         $this->replaySession($redeem)
             ->get('http://acme.platform.test/admin/users/'.$ids['bea'].'/edit')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Tenant/Users/Edit')
-                ->where('impersonation.name', 'Ada')
-                ->where('impersonation.role', 'admin'));
+                ->where('impersonation.chain.1.name', 'Ada')
+                ->where('impersonation.chain.1.kind', 'admin'));
     }
 
     public function test_support_can_impersonate_an_active_tenant_from_its_page(): void
@@ -856,11 +840,11 @@ class CentralImpersonationTest extends TenantTestCase
 
         $this->discardSession();
 
+        $this->markOwner($tenant);
+        $this->discardSession();
+
         $started = $this->replaySession($login)->post(
-            route('central.tenants.users.impersonate', [
-                'tenant' => $tenant,
-                'user' => $this->userId($tenant, 'ada@acme.test'),
-            ]),
+            route('central.tenants.impersonate-owner', $tenant),
             [],
             ['X-Inertia' => 'true'],
         );
@@ -880,9 +864,12 @@ class CentralImpersonationTest extends TenantTestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Tenant/Admin/Dashboard')
                 ->where('auth.user.email', 'ada@acme.test')
-                ->where('impersonation.name', 'Ada Lovelace')
-                ->where('impersonation.role', 'admin')
-                ->where('impersonation.impersonator', 'Sam Support'));
+                ->where('impersonation.chain', [
+                    ['name' => 'Sam Support', 'kind' => 'central'],
+                    ['name' => 'Ada Lovelace', 'kind' => 'admin'],
+                ])
+                ->where('impersonation.canStop', true)
+                ->where('impersonation.stopLabel', 'Back to central admin'));
 
         $stop = $this->replaySession($redeem)
             ->post('http://acme.platform.test/impersonation/stop');
@@ -950,10 +937,13 @@ class CentralImpersonationTest extends TenantTestCase
         return [$tenant, $ids];
     }
 
-    private function start(CentralAdmin $admin, Tenant $tenant, int $userId): string
+    private function start(CentralAdmin $admin, Tenant $tenant, ?int $userId = null): string
     {
+        $this->markOwner($tenant);
+        $this->discardSession();
+
         $response = $this->actingAs($admin, 'central')->post(
-            route('central.tenants.users.impersonate', ['tenant' => $tenant, 'user' => $userId]),
+            route('central.tenants.impersonate-owner', $tenant),
             [],
             ['X-Inertia' => 'true'],
         );
@@ -1015,8 +1005,9 @@ class CentralImpersonationTest extends TenantTestCase
 
         $data = unserialize(base64_decode($payload));
         $this->assertIsArray($data);
-        $this->assertIsArray($data['impersonation'] ?? null);
+        $this->assertIsArray($data['impersonation_stack'] ?? null);
+        $this->assertNotEmpty($data['impersonation_stack']);
 
-        return $data['impersonation'];
+        return $data['impersonation_stack'][array_key_last($data['impersonation_stack'])];
     }
 }

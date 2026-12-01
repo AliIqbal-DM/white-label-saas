@@ -419,11 +419,6 @@ class TenantAreaTest extends TenantTestCase
         $tenant = $this->createTenant('acme', 'acme.platform.test', [
             'email' => 'ada@acme.test',
         ]);
-        $memberId = (int) $tenant->run(function () {
-            return User::factory()->user()->create([
-                'email' => 'bea@acme.test',
-            ])->id;
-        });
         $adminId = (int) $tenant->run(fn () => User::query()->where('email', 'ada@acme.test')->value('id'));
         $central = CentralAdmin::factory()->create([
             'role' => CentralRole::SuperAdmin,
@@ -435,19 +430,6 @@ class TenantAreaTest extends TenantTestCase
         $this->replaySession($adminRedeem)
             ->get('http://acme.platform.test/')
             ->assertRedirect('http://acme.platform.test/admin');
-
-        $this->replaySession($adminRedeem)
-            ->post('http://acme.platform.test/impersonation/stop');
-
-        $this->flushSession();
-        $this->app['auth']->forgetGuards();
-
-        $userRedeem = $this->get($this->impersonationUrl($central, $tenant, $memberId));
-        $userRedeem->assertRedirect('http://acme.platform.test');
-
-        $this->replaySession($userRedeem)
-            ->get('http://acme.platform.test/')
-            ->assertRedirect('http://acme.platform.test/app');
     }
 
     private function request(string $method, string $url)
@@ -488,8 +470,23 @@ class TenantAreaTest extends TenantTestCase
 
     private function impersonationUrl(CentralAdmin $admin, Tenant $tenant, int $userId): string
     {
+        $this->markOwner($tenant);
+
+        if (tenancy()->initialized) {
+            tenancy()->end();
+        }
+
+        $this->app['auth']->forgetGuards();
+
+        if ($this->app->resolved('session')) {
+            $this->app->make('session')->forgetDrivers();
+        }
+
+        $this->app->forgetInstance('session.store');
+        $this->app->forgetInstance('redirect');
+
         $response = $this->actingAs($admin, 'central')->post(
-            route('central.tenants.users.impersonate', ['tenant' => $tenant, 'user' => $userId]),
+            route('central.tenants.impersonate-owner', $tenant),
             [],
             ['X-Inertia' => 'true'],
         );
