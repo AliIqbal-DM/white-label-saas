@@ -23,14 +23,14 @@ class TenantLoginTest extends TenantTestCase
         $this->post('http://acme.platform.test/login', [
             'email' => 'ada@acme.test',
             'password' => 'password',
-        ])->assertRedirect(route('tenant.dashboard'));
+        ])->assertRedirect(route('tenant.admin.dashboard'));
 
         $this->assertAuthenticatedAs(User::query()->first(), 'tenant');
 
-        $this->get('http://acme.platform.test/dashboard')
+        $this->get('http://acme.platform.test/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Tenant/Dashboard')
+                ->component('Tenant/Admin/Dashboard')
                 ->where('auth.user.name', 'Acme Admin')
                 ->where('auth.user.role', 'admin')
                 ->where('context', 'tenant'));
@@ -62,7 +62,7 @@ class TenantLoginTest extends TenantTestCase
         $this->post('http://globex.platform.test/login', [
             'email' => 'admin@example.com',
             'password' => 'globex-password',
-        ])->assertRedirect(route('tenant.dashboard'));
+        ])->assertRedirect(route('tenant.admin.dashboard'));
 
         $this->assertAuthenticated('tenant');
     }
@@ -76,7 +76,7 @@ class TenantLoginTest extends TenantTestCase
     {
         $this->createTenant('acme', 'acme.platform.test');
 
-        $this->get('http://acme.platform.test/dashboard')
+        $this->get('http://acme.platform.test/admin')
             ->assertRedirect(route('tenant.login'));
     }
 }

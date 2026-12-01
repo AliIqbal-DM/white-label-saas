@@ -230,10 +230,10 @@ class DemoSeederTest extends TenantTestCase
             'email' => 'sam@shared.test',
             'password' => 'password',
         ]);
-        $acme->assertRedirect(route('tenant.dashboard'));
+        $acme->assertRedirect(route('tenant.app.dashboard'));
 
         $this->onHost($acme)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/app')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('auth.user.email', 'sam@shared.test')
@@ -241,7 +241,7 @@ class DemoSeederTest extends TenantTestCase
 
         // The acme session cookie is a guest on globex. The accounts are unrelated.
         $this->onHost($acme)
-            ->get('http://globex.platform.test/dashboard')
+            ->get('http://globex.platform.test/app')
             ->assertRedirect(route('tenant.login'));
 
         $this->assertGuest('tenant');
@@ -252,17 +252,17 @@ class DemoSeederTest extends TenantTestCase
             'email' => 'sam@shared.test',
             'password' => 'password',
         ]);
-        $globex->assertRedirect(route('tenant.dashboard'));
+        $globex->assertRedirect(route('tenant.app.dashboard'));
 
         $this->onHost($globex)
-            ->get('http://globex.platform.test/dashboard')
+            ->get('http://globex.platform.test/app')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('auth.user.email', 'sam@shared.test')
                 ->where('auth.user.name', 'Sam Okonkwo'));
 
         $this->onHost($globex)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/app')
             ->assertRedirect(route('tenant.login'));
     }
 

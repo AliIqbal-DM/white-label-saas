@@ -30,15 +30,15 @@ class DataIsolationTest extends IsolationTestCase
         $this->assertSame($ids['acme']['user'], $ids['globex']['user']);
 
         $acme = $this->login('acme.platform.test', 'ada@acme.test');
-        $acme->assertRedirect(route('tenant.dashboard'));
+        $acme->assertRedirect(route('tenant.admin.dashboard'));
 
         $this->replaySession($acme)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('contactCount', 1));
 
         $this->replaySession($acme)
-            ->get('http://acme.platform.test/contacts')
+            ->get('http://acme.platform.test/admin/contacts')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->has('contacts.data', 1)
@@ -47,19 +47,19 @@ class DataIsolationTest extends IsolationTestCase
                 ->where('tags', fn ($tags) => collect($tags)->pluck('name')->all() === ['AcmeTag']));
 
         $this->replaySession($acme)
-            ->get('http://acme.platform.test/contacts?q=Globex')
+            ->get('http://acme.platform.test/admin/contacts?q=Globex')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->has('contacts.data', 0));
 
         $this->replaySession($acme)
-            ->get('http://acme.platform.test/contacts?tag='.$ids['globex']['tag'])
+            ->get('http://acme.platform.test/admin/contacts?tag='.$ids['globex']['tag'])
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->has('contacts.data', 1)
                 ->where('contacts.data.0.name', 'Acme Person'));
 
         $this->replaySession($acme)
-            ->get('http://acme.platform.test/contacts/'.$ids['acme']['contact'])
+            ->get('http://acme.platform.test/admin/contacts/'.$ids['acme']['contact'])
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('contact.name', 'Acme Person')
@@ -67,31 +67,31 @@ class DataIsolationTest extends IsolationTestCase
                 ->where('contact.tags.0.name', 'AcmeTag'));
 
         $this->replaySession($acme)
-            ->get('http://acme.platform.test/users?search=Gina')
+            ->get('http://acme.platform.test/admin/users?search=Gina')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->has('users.data', 0));
 
         $this->replaySession($acme)
-            ->get('http://acme.platform.test/users/'.$ids['acme']['user'].'/edit')
+            ->get('http://acme.platform.test/admin/users/'.$ids['acme']['user'].'/edit')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('user.name', 'Bea')
                 ->where('user.email', 'bea@acme.test'));
 
         $this->replaySession($acme)
-            ->get('http://acme.platform.test/users/'.$onlyGlobexUserId.'/edit')
+            ->get('http://acme.platform.test/admin/users/'.$onlyGlobexUserId.'/edit')
             ->assertNotFound();
 
         $globex = $this->login('globex.platform.test', 'gus@globex.test');
-        $globex->assertRedirect(route('tenant.dashboard'));
+        $globex->assertRedirect(route('tenant.admin.dashboard'));
 
         $this->replaySession($globex)
-            ->get('http://globex.platform.test/dashboard')
+            ->get('http://globex.platform.test/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('contactCount', 2));
 
         $this->replaySession($globex)
-            ->get('http://globex.platform.test/contacts')
+            ->get('http://globex.platform.test/admin/contacts')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->has('contacts.data', 2)
@@ -99,19 +99,19 @@ class DataIsolationTest extends IsolationTestCase
                 ->where('tags', fn ($tags) => collect($tags)->pluck('name')->sort()->values()->all() === ['GlobexOnly', 'GlobexTag']));
 
         $this->replaySession($globex)
-            ->get('http://globex.platform.test/contacts?q=Acme')
+            ->get('http://globex.platform.test/admin/contacts?q=Acme')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->has('contacts.data', 0));
 
         $this->replaySession($globex)
-            ->get('http://globex.platform.test/contacts?tag='.$ids['acme']['tag'])
+            ->get('http://globex.platform.test/admin/contacts?tag='.$ids['acme']['tag'])
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->has('contacts.data', 1)
                 ->where('contacts.data.0.name', 'Globex Person'));
 
         $this->replaySession($globex)
-            ->get('http://globex.platform.test/contacts/'.$ids['globex']['contact'])
+            ->get('http://globex.platform.test/admin/contacts/'.$ids['globex']['contact'])
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('contact.name', 'Globex Person')
@@ -119,19 +119,19 @@ class DataIsolationTest extends IsolationTestCase
                 ->where('contact.tags.0.name', 'GlobexTag'));
 
         $this->replaySession($globex)
-            ->get('http://globex.platform.test/users?search=Bea')
+            ->get('http://globex.platform.test/admin/users?search=Bea')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->has('users.data', 0));
 
         $this->replaySession($globex)
-            ->get('http://globex.platform.test/users/'.$ids['globex']['user'].'/edit')
+            ->get('http://globex.platform.test/admin/users/'.$ids['globex']['user'].'/edit')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('user.name', 'Gina')
                 ->where('user.email', 'gina@globex.test'));
 
         $this->replaySession($globex)
-            ->get('http://acme.platform.test/contacts/'.$ids['acme']['contact'])
+            ->get('http://acme.platform.test/admin/contacts/'.$ids['acme']['contact'])
             ->assertRedirect(route('tenant.login'));
     }
 
@@ -179,24 +179,24 @@ class DataIsolationTest extends IsolationTestCase
         $this->assertSame($acmeId, $globexId);
 
         $acme = $this->login('acme.platform.test', 'sam@shared.test');
-        $acme->assertRedirect(route('tenant.dashboard'));
+        $acme->assertRedirect(route('tenant.app.dashboard'));
 
         $this->replaySession($acme)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/app')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('auth.user.name', 'Sam Acme')
                 ->where('auth.user.email', 'sam@shared.test'));
 
         $this->replaySession($acme)
-            ->get('http://globex.platform.test/dashboard')
+            ->get('http://globex.platform.test/app')
             ->assertRedirect(route('tenant.login'));
 
         $globex = $this->login('globex.platform.test', 'sam@shared.test');
-        $globex->assertRedirect(route('tenant.dashboard'));
+        $globex->assertRedirect(route('tenant.app.dashboard'));
 
         $this->replaySession($globex)
-            ->get('http://globex.platform.test/dashboard')
+            ->get('http://globex.platform.test/app')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('auth.user.name', 'Sam Globex')

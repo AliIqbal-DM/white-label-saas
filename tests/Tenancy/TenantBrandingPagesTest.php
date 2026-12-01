@@ -155,12 +155,12 @@ class TenantBrandingPagesTest extends TenantTestCase
         $this->post('http://acme.platform.test/login', [
             'email' => 'ada@acme.test',
             'password' => 'password',
-        ])->assertRedirect(route('tenant.dashboard'));
+        ])->assertRedirect(route('tenant.admin.dashboard'));
 
-        $this->get('http://acme.platform.test/dashboard')
+        $this->get('http://acme.platform.test/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Tenant/Dashboard')
+                ->component('Tenant/Admin/Dashboard')
                 ->where('auth.user.name', 'Ada')
                 ->where('branding.app_name', 'Acme Desk')
                 ->where('branding.sidebar_links.0.label', 'Bravo')

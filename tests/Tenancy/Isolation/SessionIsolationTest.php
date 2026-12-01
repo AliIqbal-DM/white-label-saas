@@ -14,29 +14,29 @@ class SessionIsolationTest extends IsolationTestCase
         $this->tenants();
 
         $acme = $this->login('acme.platform.test', 'ada@acme.test');
-        $acme->assertRedirect(route('tenant.dashboard'));
+        $acme->assertRedirect(route('tenant.admin.dashboard'));
 
         $this->replaySession($acme)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('auth.user.email', 'ada@acme.test'));
 
         $this->replaySession($acme)
-            ->get('http://globex.platform.test/dashboard')
+            ->get('http://globex.platform.test/admin')
             ->assertRedirect(route('tenant.login'));
 
         $this->assertGuest('tenant');
 
         $globex = $this->login('globex.platform.test', 'gus@globex.test');
-        $globex->assertRedirect(route('tenant.dashboard'));
+        $globex->assertRedirect(route('tenant.admin.dashboard'));
 
         $this->replaySession($globex)
-            ->get('http://globex.platform.test/dashboard')
+            ->get('http://globex.platform.test/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('auth.user.email', 'gus@globex.test'));
 
         $this->replaySession($globex)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/admin')
             ->assertRedirect(route('tenant.login'));
 
         $this->assertGuest('tenant');
@@ -59,17 +59,17 @@ class SessionIsolationTest extends IsolationTestCase
             ->assertOk();
 
         $this->replaySession($central)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/admin')
             ->assertRedirect(route('tenant.login'));
 
         $this->assertGuest('tenant');
 
         $this->replaySession($central)
-            ->get('http://globex.platform.test/dashboard')
+            ->get('http://globex.platform.test/admin')
             ->assertRedirect(route('tenant.login'));
 
         $tenant = $this->login('acme.platform.test', 'ada@acme.test');
-        $tenant->assertRedirect(route('tenant.dashboard'));
+        $tenant->assertRedirect(route('tenant.admin.dashboard'));
 
         $this->replaySession($tenant)
             ->get('http://platform.test/dashboard')
@@ -90,23 +90,23 @@ class SessionIsolationTest extends IsolationTestCase
         $login = $this->login('acme.platform.test', 'ada@acme.test');
 
         $started = $this->replaySession($login)
-            ->post('http://acme.platform.test/users/'.$beaId.'/impersonate');
+            ->post('http://acme.platform.test/admin/users/'.$beaId.'/impersonate');
 
-        $started->assertRedirect('http://acme.platform.test/dashboard');
+        $started->assertRedirect('http://acme.platform.test/app');
 
         $this->replaySession($started)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/app')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('auth.user.email', 'bea@acme.test'));
 
         $this->replaySession($started)
-            ->get('http://globex.platform.test/dashboard')
+            ->get('http://globex.platform.test/admin')
             ->assertRedirect(route('tenant.login'));
 
         $this->assertGuest('tenant');
 
         $this->replaySession($started)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/app')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('auth.user.email', 'bea@acme.test'));
     }
@@ -150,11 +150,11 @@ class SessionIsolationTest extends IsolationTestCase
             ->assertRedirect(route('tenant.login'));
 
         $this->replaySession($acme)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/admin')
             ->assertRedirect(route('tenant.login'));
 
         $this->replaySession($globex)
-            ->get('http://globex.platform.test/dashboard')
+            ->get('http://globex.platform.test/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('auth.user.email', 'gus@globex.test'));
 
@@ -163,7 +163,7 @@ class SessionIsolationTest extends IsolationTestCase
             ->assertRedirect(route('tenant.login'));
 
         $this->replaySession($globex)
-            ->get('http://globex.platform.test/dashboard')
+            ->get('http://globex.platform.test/admin')
             ->assertRedirect(route('tenant.login'));
     }
 
@@ -201,7 +201,7 @@ class SessionIsolationTest extends IsolationTestCase
         $this->assertStringNotContainsString('Too many', $this->emailError($globex));
 
         $this->login('globex.platform.test', 'sam@shared.test')
-            ->assertRedirect(route('tenant.dashboard'));
+            ->assertRedirect(route('tenant.app.dashboard'));
 
         $stillBlocked = $this->failLogin('acme.platform.test', 'sam@shared.test');
         $stillBlocked->assertSessionHasErrors('email');

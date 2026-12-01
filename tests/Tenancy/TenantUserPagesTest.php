@@ -46,14 +46,14 @@ class TenantUserPagesTest extends TenantTestCase
 
         $this->login('acme.platform.test', 'ada@acme.test');
 
-        $this->get('http://acme.platform.test/dashboard')
+        $this->get('http://acme.platform.test/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('auth.user.name', 'Ada')
                 ->where('auth.user.role', 'admin')
                 ->where('auth.abilities.users', true));
 
-        $this->get('http://acme.platform.test/users')
+        $this->get('http://acme.platform.test/admin/users')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Tenant/Users/Index')
@@ -69,7 +69,7 @@ class TenantUserPagesTest extends TenantTestCase
                 ->where('users.data.1.role', 'user')
                 ->where('users.data.1.canDelete', true));
 
-        $this->get('http://acme.platform.test/users?search=member&role=user')
+        $this->get('http://acme.platform.test/admin/users?search=member&role=user')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Tenant/Users/Index')
@@ -85,7 +85,7 @@ class TenantUserPagesTest extends TenantTestCase
                     && str_contains($url, 'search=member')
                     && str_contains($url, 'role=user')));
 
-        $this->get('http://acme.platform.test/users?search=member&role=user&page=2')
+        $this->get('http://acme.platform.test/admin/users?search=member&role=user&page=2')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('users.current_page', 2)
@@ -95,14 +95,14 @@ class TenantUserPagesTest extends TenantTestCase
                     && str_contains($url, 'search=member')
                     && str_contains($url, 'role=user')));
 
-        $this->get('http://acme.platform.test/users?search=findme@acme.test')
+        $this->get('http://acme.platform.test/admin/users?search=findme@acme.test')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('users.total', 1)
                 ->where('users.data.0.name', 'Zoe Email')
                 ->where('users.data.0.email', 'findme@acme.test'));
 
-        $this->get('http://acme.platform.test/users?role=admin')
+        $this->get('http://acme.platform.test/admin/users?role=admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('users.total', 1)
@@ -118,20 +118,20 @@ class TenantUserPagesTest extends TenantTestCase
 
         $this->login('acme.platform.test', 'ada@acme.test');
 
-        $this->get('http://acme.platform.test/users/create')
+        $this->get('http://acme.platform.test/admin/users/create')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Tenant/Users/Create')
                 ->where('roles.0.value', 'admin')
                 ->where('roles.1.value', 'user'));
 
-        $this->post('http://acme.platform.test/users', [
+        $this->post('http://acme.platform.test/admin/users', [
             'name' => '  Bea  ',
             'email' => '  Bea@Acme.test  ',
             'role' => 'user',
             'password' => 'password',
             'password_confirmation' => 'password',
-        ])->assertRedirect('http://acme.platform.test/users')
+        ])->assertRedirect('http://acme.platform.test/admin/users')
             ->assertSessionHas('success', 'User created.');
 
         $beaId = $tenant->run(function () {
@@ -145,8 +145,8 @@ class TenantUserPagesTest extends TenantTestCase
         });
 
         $this->followingRedirects()
-            ->from('http://acme.platform.test/users/create')
-            ->post('http://acme.platform.test/users', [
+            ->from('http://acme.platform.test/admin/users/create')
+            ->post('http://acme.platform.test/admin/users', [
                 'name' => 'Bea Again',
                 'email' => 'bea@acme.test',
                 'role' => 'user',
@@ -158,7 +158,7 @@ class TenantUserPagesTest extends TenantTestCase
                 ->component('Tenant/Users/Create')
                 ->where('errors.email', 'The email has already been taken.'));
 
-        $this->get('http://acme.platform.test/users/'.$beaId.'/edit')
+        $this->get('http://acme.platform.test/admin/users/'.$beaId.'/edit')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Tenant/Users/Edit')
@@ -172,18 +172,18 @@ class TenantUserPagesTest extends TenantTestCase
 
         $adminId = $tenant->run(fn () => User::query()->where('email', 'ada@acme.test')->firstOrFail()->id);
 
-        $this->get('http://acme.platform.test/users/'.$adminId.'/edit')
+        $this->get('http://acme.platform.test/admin/users/'.$adminId.'/edit')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('ownAccount', true)
                 ->where('canDelete', false)
                 ->where('canSetPassword', false));
 
-        $this->put('http://acme.platform.test/users/'.$beaId, [
+        $this->put('http://acme.platform.test/admin/users/'.$beaId, [
             'name' => 'Bea Admin',
             'email' => 'bea.admin@acme.test',
             'role' => 'admin',
-        ])->assertRedirect('http://acme.platform.test/users')
+        ])->assertRedirect('http://acme.platform.test/admin/users')
             ->assertSessionHas('success', 'User updated.');
 
         $tenant->run(function () use ($beaId) {
@@ -194,15 +194,15 @@ class TenantUserPagesTest extends TenantTestCase
             $this->assertTrue($bea->isAdmin());
         });
 
-        $this->delete('http://acme.platform.test/users/'.$adminId)
+        $this->delete('http://acme.platform.test/admin/users/'.$adminId)
             ->assertForbidden();
 
         $tenant->run(function () {
             $this->assertNotNull(User::query()->where('email', 'ada@acme.test')->first());
         });
 
-        $this->delete('http://acme.platform.test/users/'.$beaId)
-            ->assertRedirect('http://acme.platform.test/users')
+        $this->delete('http://acme.platform.test/admin/users/'.$beaId)
+            ->assertRedirect('http://acme.platform.test/admin/users')
             ->assertSessionHas('success', 'User deleted.');
 
         $tenant->run(function () use ($beaId) {
@@ -231,15 +231,15 @@ class TenantUserPagesTest extends TenantTestCase
 
         $this->login('acme.platform.test', 'ada@acme.test');
 
-        $this->put('http://acme.platform.test/users/'.$ids['admin'].'/password', [
+        $this->put('http://acme.platform.test/admin/users/'.$ids['admin'].'/password', [
             'password' => 'stolen-password',
             'password_confirmation' => 'stolen-password',
         ])->assertForbidden();
 
-        $this->put('http://acme.platform.test/users/'.$ids['bea'].'/password', [
+        $this->put('http://acme.platform.test/admin/users/'.$ids['bea'].'/password', [
             'password' => 'new-password',
             'password_confirmation' => 'new-password',
-        ])->assertRedirect('http://acme.platform.test/users/'.$ids['bea'].'/edit')
+        ])->assertRedirect('http://acme.platform.test/admin/users/'.$ids['bea'].'/edit')
             ->assertSessionHas('success', 'Password updated.');
 
         $tenant->run(function () use ($ids) {
@@ -257,7 +257,7 @@ class TenantUserPagesTest extends TenantTestCase
         $this->post('http://acme.platform.test/login', [
             'email' => 'bea@acme.test',
             'password' => 'new-password',
-        ])->assertRedirect(route('tenant.dashboard'));
+        ])->assertRedirect(route('tenant.app.dashboard'));
     }
 
     public function test_the_only_admin_cannot_be_demoted_and_the_page_shows_why(): void
@@ -272,8 +272,8 @@ class TenantUserPagesTest extends TenantTestCase
         $this->login('acme.platform.test', 'ada@acme.test');
 
         $this->followingRedirects()
-            ->from('http://acme.platform.test/users/'.$adminId.'/edit')
-            ->put('http://acme.platform.test/users/'.$adminId, [
+            ->from('http://acme.platform.test/admin/users/'.$adminId.'/edit')
+            ->put('http://acme.platform.test/admin/users/'.$adminId, [
                 'name' => 'Renamed',
                 'email' => 'ada@acme.test',
                 'role' => 'user',
@@ -310,8 +310,8 @@ class TenantUserPagesTest extends TenantTestCase
         Gate::before(fn () => true);
 
         $this->followingRedirects()
-            ->from('http://acme.platform.test/users')
-            ->delete('http://acme.platform.test/users/'.$adminId)
+            ->from('http://acme.platform.test/admin/users')
+            ->delete('http://acme.platform.test/admin/users/'.$adminId)
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Tenant/Users/Index')
@@ -338,23 +338,23 @@ class TenantUserPagesTest extends TenantTestCase
 
         $this->login('acme.platform.test', 'bea@acme.test');
 
-        $this->get('http://acme.platform.test/dashboard')
+        $this->get('http://acme.platform.test/app')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->component('Tenant/Dashboard')
+                ->component('Tenant/App/Dashboard')
                 ->where('auth.user.role', 'user')
                 ->where('auth.abilities.users', false));
 
         $before = $tenant->run(fn () => User::query()->count());
 
         foreach ([
-            ['get', 'users'],
-            ['get', 'users/create'],
-            ['post', 'users'],
-            ['get', 'users/'.$memberId.'/edit'],
-            ['put', 'users/'.$memberId],
-            ['delete', 'users/'.$memberId],
-            ['put', 'users/'.$memberId.'/password'],
+            ['get', 'admin/users'],
+            ['get', 'admin/users/create'],
+            ['post', 'admin/users'],
+            ['get', 'admin/users/'.$memberId.'/edit'],
+            ['put', 'admin/users/'.$memberId],
+            ['delete', 'admin/users/'.$memberId],
+            ['put', 'admin/users/'.$memberId.'/password'],
         ] as [$method, $path]) {
             $this->{$method}('http://acme.platform.test/'.$path)->assertForbidden();
         }
@@ -367,13 +367,13 @@ class TenantUserPagesTest extends TenantTestCase
         $this->createTenant('acme', 'acme.platform.test');
 
         foreach ([
-            ['get', 'users'],
-            ['get', 'users/create'],
-            ['post', 'users'],
-            ['get', 'users/1/edit'],
-            ['put', 'users/1'],
-            ['delete', 'users/1'],
-            ['put', 'users/1/password'],
+            ['get', 'admin/users'],
+            ['get', 'admin/users/create'],
+            ['post', 'admin/users'],
+            ['get', 'admin/users/1/edit'],
+            ['put', 'admin/users/1'],
+            ['delete', 'admin/users/1'],
+            ['put', 'admin/users/1/password'],
         ] as [$method, $path]) {
             $this->{$method}('http://acme.platform.test/'.$path)
                 ->assertRedirect(route('tenant.login'));
@@ -398,7 +398,7 @@ class TenantUserPagesTest extends TenantTestCase
 
         $login->assertRedirect(route('central.dashboard'));
 
-        foreach (['users', 'users/create', 'users/1/edit'] as $path) {
+        foreach (['admin/users', 'admin/users/create', 'admin/users/1/edit'] as $path) {
             $this->replaySession($login)
                 ->get('http://acme.platform.test/'.$path)
                 ->assertRedirect(route('tenant.login'));
@@ -444,16 +444,16 @@ class TenantUserPagesTest extends TenantTestCase
 
         $this->login('acme.platform.test', 'ada@acme.test');
 
-        $this->put('http://acme.platform.test/users/'.$sharedId, [
+        $this->put('http://acme.platform.test/admin/users/'.$sharedId, [
             'name' => 'Changed In Acme',
             'email' => 'changed@acme.test',
             'role' => TenantRole::User->value,
-        ])->assertRedirect('http://acme.platform.test/users');
+        ])->assertRedirect('http://acme.platform.test/admin/users');
 
-        $this->put('http://acme.platform.test/users/'.$sharedId.'/password', [
+        $this->put('http://acme.platform.test/admin/users/'.$sharedId.'/password', [
             'password' => 'new-password',
             'password_confirmation' => 'new-password',
-        ])->assertRedirect('http://acme.platform.test/users/'.$sharedId.'/edit');
+        ])->assertRedirect('http://acme.platform.test/admin/users/'.$sharedId.'/edit');
 
         $acme->run(function () use ($sharedId) {
             $user = User::query()->findOrFail($sharedId);
@@ -472,8 +472,8 @@ class TenantUserPagesTest extends TenantTestCase
             $this->assertTrue(Hash::check('password', $user->password));
         });
 
-        $this->delete('http://acme.platform.test/users/'.$sharedId)
-            ->assertRedirect('http://acme.platform.test/users');
+        $this->delete('http://acme.platform.test/admin/users/'.$sharedId)
+            ->assertRedirect('http://acme.platform.test/admin/users');
 
         $acme->run(function () use ($sharedId) {
             $this->assertNull(User::query()->find($sharedId));
@@ -487,11 +487,11 @@ class TenantUserPagesTest extends TenantTestCase
         });
 
         foreach (['get', 'put', 'delete'] as $method) {
-            $this->{$method}('http://acme.platform.test/users/'.$onlyGlobexId.($method === 'get' ? '/edit' : ''))
+            $this->{$method}('http://acme.platform.test/admin/users/'.$onlyGlobexId.($method === 'get' ? '/edit' : ''))
                 ->assertNotFound();
         }
 
-        $this->put('http://acme.platform.test/users/'.$onlyGlobexId.'/password', [
+        $this->put('http://acme.platform.test/admin/users/'.$onlyGlobexId.'/password', [
             'password' => 'new-password',
             'password_confirmation' => 'new-password',
         ])->assertNotFound();
@@ -515,13 +515,13 @@ class TenantUserPagesTest extends TenantTestCase
         $tenant->update(['status' => TenantStatus::Suspended]);
 
         foreach ([
-            ['get', 'users'],
-            ['get', 'users/create'],
-            ['post', 'users'],
-            ['get', 'users/1/edit'],
-            ['put', 'users/1'],
-            ['delete', 'users/1'],
-            ['put', 'users/1/password'],
+            ['get', 'admin/users'],
+            ['get', 'admin/users/create'],
+            ['post', 'admin/users'],
+            ['get', 'admin/users/1/edit'],
+            ['put', 'admin/users/1'],
+            ['delete', 'admin/users/1'],
+            ['put', 'admin/users/1/password'],
         ] as [$method, $path]) {
             $this->{$method}('http://acme.platform.test/'.$path)
                 ->assertForbidden()
@@ -534,6 +534,6 @@ class TenantUserPagesTest extends TenantTestCase
         $this->post('http://'.$domain.'/login', [
             'email' => $email,
             'password' => $password,
-        ])->assertRedirect(route('tenant.dashboard'));
+        ])->assertRedirect($this->tenantAreaHome($domain, $email));
     }
 }

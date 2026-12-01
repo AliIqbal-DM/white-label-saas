@@ -51,7 +51,7 @@ class ImpersonationAuditTest extends TenantTestCase
             'HTTP_USER_AGENT' => 'AuditBrowser/2.0',
         ])->get($url);
 
-        $redeem->assertRedirect('http://acme.platform.test/dashboard');
+        $redeem->assertRedirect('http://acme.platform.test');
 
         $this->assertSame(1, ImpersonationLog::query()->count());
 
@@ -97,7 +97,7 @@ class ImpersonationAuditTest extends TenantTestCase
         ]);
 
         $this->get($this->start($admin, $tenant, (int) $beaId))
-            ->assertRedirect('http://acme.platform.test/dashboard');
+            ->assertRedirect('http://acme.platform.test');
 
         $logId = ImpersonationLog::query()->value('id');
         $this->assertNotNull($logId);
@@ -213,7 +213,7 @@ class ImpersonationAuditTest extends TenantTestCase
                 ->where('flash.error', 'The impersonation could not be recorded, so it was cancelled.'));
 
         $this->replaySession($redeem)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/admin')
             ->assertRedirect(route('tenant.login'));
     }
 
@@ -226,7 +226,7 @@ class ImpersonationAuditTest extends TenantTestCase
         $this->travel(61)->minutes();
 
         $expired = $this->replaySession($redeem)
-            ->get('http://acme.platform.test/dashboard');
+            ->get('http://acme.platform.test/admin');
 
         $expired->assertRedirect(central_url('/tenants/acme'));
         $expired->assertSessionMissing('impersonation');
@@ -239,14 +239,14 @@ class ImpersonationAuditTest extends TenantTestCase
         $this->discardSession();
 
         $again = $this->get($this->start($admin, $tenant, $userId))
-            ->assertRedirect('http://acme.platform.test/dashboard');
+            ->assertRedirect('http://acme.platform.test');
 
         $this->travel(61)->minutes();
 
         // An Inertia GET without the current asset version is rewritten into
         // a reload of this URL, which would hide the central redirect.
         $inertia = $this->replaySession($again)->get(
-            'http://acme.platform.test/dashboard',
+            'http://acme.platform.test/admin',
             $this->inertiaHeaders(),
         );
 
@@ -269,7 +269,7 @@ class ImpersonationAuditTest extends TenantTestCase
         $this->travel(59)->minutes();
 
         $this->replaySession($redeem)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/admin')
             ->assertOk();
 
         $this->assertNull(ImpersonationLog::query()->firstOrFail()->ended_at);
@@ -285,11 +285,11 @@ class ImpersonationAuditTest extends TenantTestCase
         $this->post('http://acme.platform.test/login', [
             'email' => 'ada@acme.test',
             'password' => 'password',
-        ])->assertRedirect(route('tenant.dashboard'));
+        ])->assertRedirect(route('tenant.admin.dashboard'));
 
         $this->travel(61)->minutes();
 
-        $this->get('http://acme.platform.test/dashboard')->assertOk();
+        $this->get('http://acme.platform.test/admin')->assertOk();
         $this->assertAuthenticated('tenant');
         $this->assertSame(0, ImpersonationLog::query()->count());
     }
@@ -412,7 +412,7 @@ class ImpersonationAuditTest extends TenantTestCase
         ]);
         $userId = (int) $tenant->run(fn () => User::query()->where('email', 'ada@acme.test')->value('id'));
         $redeem = $this->get($this->start($admin, $tenant, $userId))
-            ->assertRedirect('http://acme.platform.test/dashboard');
+            ->assertRedirect('http://acme.platform.test');
 
         return [$tenant, $admin, $userId, $redeem];
     }

@@ -131,7 +131,7 @@ class OwnerCredentialsTest extends TenantTestCase
 
         $this->login('credown.platform.test', 'bea@credown.test');
 
-        $this->get('http://credown.platform.test/users')
+        $this->get('http://credown.platform.test/admin/users')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Tenant/Users/Index')
@@ -145,7 +145,7 @@ class OwnerCredentialsTest extends TenantTestCase
                         && $other['canDelete'] === true;
                 }));
 
-        $this->get('http://credown.platform.test/users/'.$ids['owner'].'/edit')
+        $this->get('http://credown.platform.test/admin/users/'.$ids['owner'].'/edit')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('user.is_owner', true)
@@ -153,7 +153,7 @@ class OwnerCredentialsTest extends TenantTestCase
                 ->where('canSetPassword', false)
                 ->where('canImpersonate', false));
 
-        $this->put('http://credown.platform.test/users/'.$ids['owner'], [
+        $this->put('http://credown.platform.test/admin/users/'.$ids['owner'], [
             'name' => 'Ada Renamed',
             'email' => 'ada@credown.test',
             'role' => 'user',
@@ -161,7 +161,7 @@ class OwnerCredentialsTest extends TenantTestCase
             'role' => "The owner's role and email can't be changed.",
         ]);
 
-        $this->put('http://credown.platform.test/users/'.$ids['owner'], [
+        $this->put('http://credown.platform.test/admin/users/'.$ids['owner'], [
             'name' => 'Ada Renamed',
             'email' => 'moved@credown.test',
             'role' => 'admin',
@@ -169,36 +169,36 @@ class OwnerCredentialsTest extends TenantTestCase
             'email' => "The owner's role and email can't be changed.",
         ]);
 
-        $this->put('http://credown.platform.test/users/'.$ids['owner'].'/password', [
+        $this->put('http://credown.platform.test/admin/users/'.$ids['owner'].'/password', [
             'password' => 'new-password',
             'password_confirmation' => 'new-password',
         ])->assertForbidden();
 
-        $this->delete('http://credown.platform.test/users/'.$ids['owner'])
+        $this->delete('http://credown.platform.test/admin/users/'.$ids['owner'])
             ->assertForbidden();
 
-        $this->post('http://credown.platform.test/users/'.$ids['owner'].'/impersonate')
+        $this->post('http://credown.platform.test/admin/users/'.$ids['owner'].'/impersonate')
             ->assertForbidden();
 
-        $this->put('http://credown.platform.test/users/'.$ids['owner'], [
+        $this->put('http://credown.platform.test/admin/users/'.$ids['owner'], [
             'name' => 'Ada Renamed',
             'email' => 'ada@credown.test',
             'role' => 'admin',
-        ])->assertRedirect('http://credown.platform.test/users');
+        ])->assertRedirect('http://credown.platform.test/admin/users');
 
-        $this->put('http://credown.platform.test/users/'.$ids['other'], [
+        $this->put('http://credown.platform.test/admin/users/'.$ids['other'], [
             'name' => 'Cam Moved',
             'email' => 'cam.moved@credown.test',
             'role' => 'user',
-        ])->assertRedirect('http://credown.platform.test/users');
+        ])->assertRedirect('http://credown.platform.test/admin/users');
 
-        $this->put('http://credown.platform.test/users/'.$ids['other'].'/password', [
+        $this->put('http://credown.platform.test/admin/users/'.$ids['other'].'/password', [
             'password' => 'new-password',
             'password_confirmation' => 'new-password',
-        ])->assertRedirect('http://credown.platform.test/users/'.$ids['other'].'/edit');
+        ])->assertRedirect('http://credown.platform.test/admin/users/'.$ids['other'].'/edit');
 
-        $this->delete('http://credown.platform.test/users/'.$ids['other'])
-            ->assertRedirect('http://credown.platform.test/users');
+        $this->delete('http://credown.platform.test/admin/users/'.$ids['other'])
+            ->assertRedirect('http://credown.platform.test/admin/users');
 
         $tenant->run(function () use ($ids) {
             $owner = User::query()->findOrFail($ids['owner']);
@@ -293,7 +293,7 @@ class OwnerCredentialsTest extends TenantTestCase
         $this->post('http://credsup.platform.test/login', [
             'email' => 'ada@credsup.test',
             'password' => 'password',
-        ])->assertRedirect(route('tenant.dashboard'));
+        ])->assertRedirect(route('tenant.admin.dashboard'));
 
         if (tenancy()->initialized) {
             tenancy()->end();
@@ -355,7 +355,7 @@ class OwnerCredentialsTest extends TenantTestCase
 
         $this->login('creduse.platform.test', 'ada@creduse.test');
 
-        $this->put('http://creduse.platform.test/account/password', [
+        $this->put('http://creduse.platform.test/admin/account/password', [
             'current_password' => 'password',
             'password' => 'new-password',
             'password_confirmation' => 'new-password',
@@ -398,7 +398,7 @@ class OwnerCredentialsTest extends TenantTestCase
             'email' => 'ada@credrst.test',
             'password' => 'password',
         ]);
-        $login->assertRedirect(route('tenant.dashboard'));
+        $login->assertRedirect(route('tenant.admin.dashboard'));
 
         $sessionId = $login->getCookie(config('session.cookie'))->getValue();
         $tenant->run(function () use ($sessionId) {
@@ -448,13 +448,13 @@ class OwnerCredentialsTest extends TenantTestCase
         $this->app['session']->forgetDrivers();
 
         $this->replaySession($login)
-            ->get('http://credrst.platform.test/dashboard')
+            ->get('http://credrst.platform.test/admin')
             ->assertRedirect(route('tenant.login'));
 
         $this->post('http://credrst.platform.test/login', [
             'email' => 'ada@credrst.test',
             'password' => $plain,
-        ])->assertRedirect(route('tenant.dashboard'));
+        ])->assertRedirect(route('tenant.admin.dashboard'));
 
         if (tenancy()->initialized) {
             tenancy()->end();
@@ -609,7 +609,7 @@ class OwnerCredentialsTest extends TenantTestCase
         $this->post('http://'.$domain.'/login', [
             'email' => $email,
             'password' => $password,
-        ])->assertRedirect(route('tenant.dashboard'));
+        ])->assertRedirect($this->tenantAreaHome($domain, $email));
     }
 
     private function admin(CentralRole $role): CentralAdmin

@@ -94,7 +94,7 @@ class UserPolicyTest extends TenantTestCase
             'password' => 'password',
         ]);
 
-        $this->registerGateProbe('tenant.dashboard');
+        $this->registerGateProbe('tenant.admin.dashboard');
 
         $this->replaySession($login)
             ->get('http://acme.platform.test/_gate')

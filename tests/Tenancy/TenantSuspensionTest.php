@@ -22,7 +22,7 @@ class TenantSuspensionTest extends TenantTestCase
         $this->post('http://acme.platform.test/login', [
             'email' => 'ada@acme.test',
             'password' => 'password',
-        ])->assertRedirect(route('tenant.dashboard'));
+        ])->assertRedirect(route('tenant.admin.dashboard'));
 
         app(SuspendTenant::class)($tenant);
 
@@ -33,8 +33,8 @@ class TenantSuspensionTest extends TenantTestCase
         foreach ([
             'http://acme.platform.test/login',
             'http://acme.example.com/login',
-            'http://acme.platform.test/dashboard',
-            'http://acme.example.com/dashboard',
+            'http://acme.platform.test/admin',
+            'http://acme.example.com/admin',
         ] as $url) {
             $this->get($url)
                 ->assertForbidden()
@@ -49,11 +49,11 @@ class TenantSuspensionTest extends TenantTestCase
         $this->assertTrue($tenant->isActive());
         $this->assertNull($tenant->suspended_at);
 
-        $this->get('http://acme.example.com/dashboard')
+        $this->get('http://acme.example.com/admin')
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('Tenant/Dashboard'));
+            ->assertInertia(fn (Assert $page) => $page->component('Tenant/Admin/Dashboard'));
 
         $this->get('http://acme.platform.test/login')
-            ->assertRedirect(route('tenant.dashboard'));
+            ->assertRedirect(route('tenant.admin.dashboard'));
     }
 }

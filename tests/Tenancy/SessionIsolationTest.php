@@ -18,14 +18,14 @@ class SessionIsolationTest extends TenantTestCase
             'password' => 'password',
         ]);
 
-        $login->assertRedirect(route('tenant.dashboard'));
+        $login->assertRedirect(route('tenant.admin.dashboard'));
 
         $this->replaySession($login)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/admin')
             ->assertOk();
 
         $this->replaySession($login)
-            ->get('http://globex.platform.test/dashboard')
+            ->get('http://globex.platform.test/admin')
             ->assertRedirect(route('tenant.login'));
 
         $this->assertGuest('tenant');
@@ -47,7 +47,7 @@ class SessionIsolationTest extends TenantTestCase
         $login->assertRedirect(route('central.dashboard'));
 
         $this->replaySession($login)
-            ->get('http://acme.platform.test/dashboard')
+            ->get('http://acme.platform.test/admin')
             ->assertRedirect(route('tenant.login'));
 
         $this->assertGuest('tenant');
@@ -64,7 +64,7 @@ class SessionIsolationTest extends TenantTestCase
             'password' => 'password',
         ]);
 
-        $login->assertRedirect(route('tenant.dashboard'));
+        $login->assertRedirect(route('tenant.admin.dashboard'));
 
         $this->replaySession($login)
             ->get('http://platform.test/dashboard')
@@ -84,7 +84,7 @@ class SessionIsolationTest extends TenantTestCase
             'password' => 'password',
         ]);
 
-        $login->assertRedirect(route('tenant.dashboard'));
+        $login->assertRedirect(route('tenant.admin.dashboard'));
 
         $sessionId = $login->getCookie(config('session.cookie'))->getValue();
         $central = config('tenancy.database.central_connection');
