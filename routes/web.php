@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Central\AuditEventController;
 use App\Http\Controllers\Central\AuthenticatedSessionController;
 use App\Http\Controllers\Central\DashboardController;
 use App\Http\Controllers\Central\ImpersonationLogController;
@@ -37,6 +38,7 @@ foreach (config('tenancy.central_domains') as $domain) {
                 // Read-only. ImpersonationLogPolicy allows a super admin.
                 // No update or delete route is registered.
                 Route::get('impersonations', [ImpersonationLogController::class, 'index'])->name('impersonations.index');
+                Route::get('audit-events', [AuditEventController::class, 'index'])->name('audit-events.index');
 
                 Route::get('tenants', [TenantController::class, 'index'])->name('tenants.index');
                 Route::get('tenants/create', [TenantCreateController::class, 'create'])->name('tenants.create');
