@@ -65,13 +65,20 @@ class DemoTenantsSeeder extends Seeder
         // queue: false so this does not also push a redis job. The demo
         // has to be ready before the users and contacts below are inserted,
         // and db:seed does not wait for a worker.
+        // The wizard never passes a password. Demo tenants do, so the
+        // README logins keep working. The credentials card shows that
+        // same password, which is fine for demo data.
         $tenant = app(CreateTenant::class)(
             $definition['id'],
             $definition['name'],
             $definition['domains'],
-            $definition['admin'],
+            [
+                'name' => $definition['admin']['name'],
+                'email' => $definition['admin']['email'],
+            ],
             $definition['branding'],
             false,
+            $definition['admin']['password'],
         );
 
         ProvisionTenantJob::dispatchSync($tenant->getTenantKey());

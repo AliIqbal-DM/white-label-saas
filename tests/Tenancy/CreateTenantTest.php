@@ -37,8 +37,10 @@ class CreateTenantTest extends TenantTestCase
             [
                 'name' => 'Ada',
                 'email' => 'ada@acme.test',
-                'password' => 'password',
             ],
+            null,
+            true,
+            'password',
         );
         $this->tenantIds[] = 'acme-desk';
 

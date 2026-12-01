@@ -97,6 +97,11 @@ class Tenant extends BaseTenant implements TenantWithDatabase
         return $this->hasOne(TenantBranding::class);
     }
 
+    public function adminCredential(): HasOne
+    {
+        return $this->hasOne(TenantAdminCredential::class);
+    }
+
     public function links(): HasMany
     {
         return $this->hasMany(TenantLink::class)->orderBy('sort_order');

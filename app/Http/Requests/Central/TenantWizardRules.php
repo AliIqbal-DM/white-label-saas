@@ -77,16 +77,16 @@ class TenantWizardRules
     }
 
     /**
+     * Name and email only. The password is generated when the tenant is
+     * created, so a password sent with this step is ignored.
+     *
      * @return array<string, mixed>
      */
-    public static function adminRules(bool $confirmPassword = true): array
+    public static function adminRules(): array
     {
         return [
             'admin.name' => ['bail', 'required', 'string', 'max:255'],
             'admin.email' => ['bail', 'required', 'string', 'email', 'max:255'],
-            'admin.password' => $confirmPassword
-                ? ['bail', 'required', 'string', 'confirmed']
-                : ['bail', 'required', 'string'],
         ];
     }
 
@@ -160,13 +160,13 @@ class TenantWizardRules
             'branding.support_email' => 'support email',
             'admin.name' => 'name',
             'admin.email' => 'email',
-            'admin.password' => 'password',
         ];
     }
 
     /**
      * Turn a subdomain label into the full hostname before the shared
-     * hostname rules run. The password is left untouched and is not stored.
+     * hostname rules run. A password in the input is not a field of this
+     * wizard, and nothing here copies it into the stored draft.
      *
      * @param  array<string, mixed>  $input
      * @return array<string, mixed>

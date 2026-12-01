@@ -5,7 +5,6 @@ namespace App\Http\Requests\Central;
 use App\Models\Tenant;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
 class StoreTenantRequest extends FormRequest
@@ -34,10 +33,10 @@ class StoreTenantRequest extends FormRequest
     }
 
     /**
-     * The plain password is hashed here so the action stores a hash and
-     * the queued job never receives the password.
+     * Name and email only. CreateTenant generates the password, so this
+     * request never reads one and never puts one on the queued job.
      *
-     * @return array{name: string, email: string, password: string}
+     * @return array{name: string, email: string}
      */
     public function provisioningAdmin(): array
     {
@@ -46,7 +45,6 @@ class StoreTenantRequest extends FormRequest
         return [
             'name' => $admin['name'],
             'email' => $admin['email'],
-            'password' => Hash::make($admin['password']),
         ];
     }
 

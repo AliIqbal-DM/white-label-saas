@@ -41,9 +41,14 @@ export default function CentralLayout({ header, children }) {
                                 {auditLog && (
                                     <NavLink
                                         href={route('central.impersonations.index')}
-                                        active={route().current(
-                                            'central.impersonations.index',
-                                        )}
+                                        active={
+                                            route().current(
+                                                'central.impersonations.index',
+                                            ) ||
+                                            route().current(
+                                                'central.audit-events.index',
+                                            )
+                                        }
                                     >
                                         Audit log
                                     </NavLink>
@@ -156,9 +161,14 @@ export default function CentralLayout({ header, children }) {
                         {auditLog && (
                             <ResponsiveNavLink
                                 href={route('central.impersonations.index')}
-                                active={route().current(
-                                    'central.impersonations.index',
-                                )}
+                                active={
+                                    route().current(
+                                        'central.impersonations.index',
+                                    ) ||
+                                    route().current(
+                                        'central.audit-events.index',
+                                    )
+                                }
                             >
                                 Audit log
                             </ResponsiveNavLink>

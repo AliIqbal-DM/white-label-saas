@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\AuditEvent;
 use App\Models\CentralAdmin;
 use App\Models\ImpersonationLog;
 use App\Models\User;
@@ -127,7 +128,10 @@ class HandleInertiaRequests extends Middleware
 
             return [
                 'users' => false,
-                'auditLog' => $admin instanceof CentralAdmin && $admin->can('viewAny', ImpersonationLog::class),
+                'auditLog' => $admin instanceof CentralAdmin && (
+                    $admin->can('viewAny', ImpersonationLog::class)
+                    || $admin->can('viewAny', AuditEvent::class)
+                ),
             ];
         }
 

@@ -18,8 +18,9 @@ class User extends Authenticatable
     use HasFactory;
 
     /**
-     * Role is not fillable. ProvisionTenantJob and the user actions assign it
-     * directly, so a request cannot promote someone by sending role.
+     * Role and is_owner are not fillable. ProvisionTenantJob and the user
+     * actions assign them directly, so a request cannot promote someone
+     * or claim ownership by sending those fields.
      */
     protected $fillable = [
         'name',
@@ -37,7 +38,13 @@ class User extends Authenticatable
         return [
             'password' => 'hashed',
             'role' => TenantRole::class,
+            'is_owner' => 'boolean',
         ];
+    }
+
+    public function isOwner(): bool
+    {
+        return $this->is_owner === true;
     }
 
     public static function normalizeEmail(string $email): string

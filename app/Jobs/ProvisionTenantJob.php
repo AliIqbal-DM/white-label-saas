@@ -124,7 +124,8 @@ class ProvisionTenantJob implements ShouldQueue
     }
 
     /**
-     * Safe to run twice: an admin with this email is left as they are.
+     * Safe to run twice: an admin with this email keeps the password they
+     * already have, and is still marked as the owner.
      */
     private function createAdmin(Tenant $tenant): void
     {
@@ -140,9 +141,14 @@ class ProvisionTenantJob implements ShouldQueue
         $email = (string) ($provisioning['admin_email'] ?? '');
         $password = (string) ($provisioning['admin_password'] ?? '');
 
-        $tenant->run(function () use ($name, $email, $password) {
-            if (User::query()->where('email', $email)->exists()) {
-                return;
+        $userId = $tenant->run(function () use ($name, $email, $password) {
+            $existing = User::query()->where('email', $email)->first();
+
+            if ($existing instanceof User) {
+                $existing->is_owner = true;
+                $existing->save();
+
+                return $existing->getKey();
             }
 
             $user = new User;
@@ -153,8 +159,20 @@ class ProvisionTenantJob implements ShouldQueue
             // assignment does not hash the stored hash again.
             $user->password = $password;
             $user->role = TenantRole::Admin;
+            $user->is_owner = true;
             $user->save();
+
+            return $user->getKey();
         });
+
+        // The credential row is central. This runs after tenancy has ended,
+        // and records which tenant user the generated password belongs to.
+        $credential = $tenant->adminCredential;
+
+        if ($credential !== null) {
+            $credential->user_id = (string) $userId;
+            $credential->save();
+        }
     }
 
     /**

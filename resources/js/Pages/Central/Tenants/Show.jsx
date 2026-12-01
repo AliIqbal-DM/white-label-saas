@@ -9,7 +9,7 @@ import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
 import CentralLayout from '@/Layouts/CentralLayout';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export default function Show({
     tenant,
@@ -19,6 +19,7 @@ export default function Show({
     users = [],
     userSearch = '',
     dnsTarget = '',
+    credentials = null,
 }) {
     const { errors } = usePage().props;
     const [confirmingDelete, setConfirmingDelete] = useState(
@@ -42,7 +43,7 @@ export default function Show({
         }
 
         const timer = window.setInterval(() => {
-            router.reload({ only: ['tenant'] });
+            router.reload({ only: ['tenant', 'credentials', 'abilities'] });
         }, 3000);
 
         return () => window.clearInterval(timer);
@@ -247,6 +248,15 @@ export default function Show({
                             <Detail label="Created" value={tenant.created_at} />
                         </dl>
                     </section>
+
+                    {credentials && (
+                        <FirstAdminCredentials
+                            tenantId={tenant.id}
+                            credentials={credentials}
+                            canReveal={abilities.revealCredentials}
+                            canReset={abilities.resetCredentials}
+                        />
+                    )}
 
                     <section className="overflow-hidden bg-white shadow-sm sm:rounded-lg">
                         <div className="border-b border-gray-200 px-6 py-4">
@@ -602,6 +612,279 @@ export default function Show({
                 </form>
             </Modal>
         </CentralLayout>
+    );
+}
+
+function FirstAdminCredentials({ tenantId, credentials, canReveal, canReset }) {
+    const [password, setPassword] = useState(null);
+    const [visible, setVisible] = useState(false);
+    const [copied, setCopied] = useState(null);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState(null);
+    const [confirmingReset, setConfirmingReset] = useState(false);
+    const resetForm = useForm({});
+    const hideTimer = useRef(null);
+    const copiedTimer = useRef(null);
+
+    useEffect(() => {
+        return () => {
+            window.clearTimeout(hideTimer.current);
+            window.clearTimeout(copiedTimer.current);
+        };
+    }, []);
+
+    function forgetSoon() {
+        window.clearTimeout(hideTimer.current);
+        hideTimer.current = window.setTimeout(() => {
+            setVisible(false);
+            setPassword(null);
+        }, 30000);
+    }
+
+    function markCopied(which) {
+        setCopied(which);
+        window.clearTimeout(copiedTimer.current);
+        copiedTimer.current = window.setTimeout(() => setCopied(null), 2000);
+    }
+
+    async function revealedPassword() {
+        if (password) {
+            return password;
+        }
+
+        const response = await window.axios.post(
+            route('central.tenants.credentials.reveal', tenantId),
+        );
+
+        return response.data.password;
+    }
+
+    async function reveal() {
+        setBusy(true);
+        setError(null);
+
+        try {
+            const value = await revealedPassword();
+            setPassword(value);
+            setVisible(true);
+            forgetSoon();
+        } catch {
+            setError('The password could not be revealed.');
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    function hide() {
+        window.clearTimeout(hideTimer.current);
+        setVisible(false);
+        setPassword(null);
+    }
+
+    async function copyText(value, which) {
+        await navigator.clipboard.writeText(value);
+        markCopied(which);
+    }
+
+    async function copyPassword() {
+        setBusy(true);
+        setError(null);
+
+        try {
+            const value = await revealedPassword();
+
+            if (!visible) {
+                setPassword(value);
+                setVisible(true);
+                forgetSoon();
+            }
+
+            await copyText(value, 'password');
+        } catch {
+            setError('The password could not be copied.');
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    async function copyLoginUrl() {
+        if (!credentials.login_url) {
+            return;
+        }
+
+        try {
+            await copyText(credentials.login_url, 'url');
+        } catch {
+            setError('The login URL could not be copied.');
+        }
+    }
+
+    const confirmReset = (event) => {
+        event.preventDefault();
+
+        resetForm.post(route('central.tenants.credentials.reset', tenantId), {
+            preserveScroll: true,
+            onFinish: () => setConfirmingReset(false),
+        });
+    };
+
+    return (
+        <>
+        <section className="overflow-hidden bg-white shadow-sm sm:rounded-lg">
+            <div className="border-b border-gray-200 px-4 py-4 sm:px-6">
+                <h3 className="text-base font-semibold text-gray-900">
+                    First admin credentials
+                </h3>
+            </div>
+
+            <div className="space-y-4 px-4 py-4 sm:px-6">
+                {!credentials.available && (
+                    <div className="space-y-4">
+                        <p className="text-sm text-gray-700">
+                            Credentials no longer available. The admin has set their own password.
+                        </p>
+                        {canReset && (
+                            <SecondaryButton
+                                type="button"
+                                onClick={() => setConfirmingReset(true)}
+                                className="cursor-pointer"
+                            >
+                                Reset password
+                            </SecondaryButton>
+                        )}
+                    </div>
+                )}
+
+                {credentials.available && (
+                    <>
+                        <div className="min-w-0">
+                            <p className="text-sm font-medium text-gray-500">
+                                Login URL
+                            </p>
+                            <div className="mt-1 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                                <p className="min-w-0 break-all text-sm text-gray-900">
+                                    {credentials.login_url}
+                                </p>
+                                <SecondaryButton
+                                    type="button"
+                                    onClick={copyLoginUrl}
+                                    className="cursor-pointer justify-center"
+                                >
+                                    {copied === 'url' ? 'Copied' : 'Copy'}
+                                </SecondaryButton>
+                            </div>
+                        </div>
+
+                        <div>
+                            <p className="text-sm font-medium text-gray-500">
+                                Email
+                            </p>
+                            <p className="mt-1 break-all text-sm text-gray-900">
+                                {credentials.email}
+                            </p>
+                        </div>
+
+                        <div>
+                            <p className="text-sm font-medium text-gray-500">
+                                Password
+                            </p>
+                            <div className="mt-1 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                                <p
+                                    className="min-w-0 break-all font-mono text-sm text-gray-900"
+                                    aria-live="polite"
+                                >
+                                    <span className="sr-only">
+                                        {visible ? 'Revealed password' : 'Password hidden'}
+                                    </span>
+                                    {visible ? password : '••••••••'}
+                                </p>
+                                {canReveal ? (
+                                    <div className="flex flex-wrap gap-2">
+                                        {visible ? (
+                                            <SecondaryButton
+                                                type="button"
+                                                onClick={hide}
+                                                className="cursor-pointer"
+                                            >
+                                                Hide
+                                            </SecondaryButton>
+                                        ) : (
+                                            <SecondaryButton
+                                                type="button"
+                                                onClick={reveal}
+                                                disabled={busy}
+                                                className="cursor-pointer"
+                                            >
+                                                Reveal
+                                            </SecondaryButton>
+                                        )}
+                                        <SecondaryButton
+                                            type="button"
+                                            onClick={copyPassword}
+                                            disabled={busy}
+                                            className="cursor-pointer"
+                                        >
+                                            {copied === 'password' ? 'Copied' : 'Copy'}
+                                        </SecondaryButton>
+                                    </div>
+                                ) : (
+                                    <p className="text-sm text-gray-600">
+                                        Only super admins can reveal the password.
+                                    </p>
+                                )}
+                            </div>
+                        </div>
+                    </>
+                )}
+
+                {copied && (
+                    <p role="status" className="sr-only">
+                        Copied
+                    </p>
+                )}
+
+                {error && (
+                    <p role="alert" className="text-sm text-red-700">
+                        {error}
+                    </p>
+                )}
+            </div>
+        </section>
+
+        <Modal
+            show={confirmingReset}
+            onClose={() => setConfirmingReset(false)}
+        >
+            <form onSubmit={confirmReset} className="p-6">
+                <h2 className="text-lg font-medium text-gray-900">
+                    Reset the owner's password
+                </h2>
+
+                <p className="mt-2 text-sm text-gray-600">
+                    This generates a new password and signs the owner out.
+                    Their previous password stops working. Reveal the new
+                    one to share it.
+                </p>
+
+                <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                    <SecondaryButton
+                        type="button"
+                        onClick={() => setConfirmingReset(false)}
+                        className="cursor-pointer justify-center"
+                    >
+                        Cancel
+                    </SecondaryButton>
+
+                    <PrimaryButton
+                        disabled={resetForm.processing}
+                        className="cursor-pointer justify-center"
+                    >
+                        Reset password
+                    </PrimaryButton>
+                </div>
+            </form>
+        </Modal>
+        </>
     );
 }
 

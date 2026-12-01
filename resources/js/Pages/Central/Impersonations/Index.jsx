@@ -1,3 +1,4 @@
+import AuditTabs from '@/Components/AuditTabs';
 import TextInput from '@/Components/TextInput';
 import CentralLayout from '@/Layouts/CentralLayout';
 import { Head, Link, router, useForm } from '@inertiajs/react';
@@ -40,7 +41,9 @@ export default function Index({ logs, filters, tenants }) {
             <Head title="Audit log" />
 
             <div className="py-12">
-                <div className="mx-auto max-w-7xl space-y-6 sm:px-6 lg:px-8">
+                <div className="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
+                    <AuditTabs current="impersonation" />
+
                     <form
                         onSubmit={submit}
                         className="flex flex-col gap-3 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:rounded-lg"
