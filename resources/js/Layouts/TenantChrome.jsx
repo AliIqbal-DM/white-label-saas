@@ -158,32 +158,33 @@ export function TenantGuestLayout({ children }) {
     );
 }
 
-const roleLabels = {
-    admin: 'Admin',
-    user: 'User',
-};
-
 export function ImpersonationBanner({ impersonation }) {
-    const role = roleLabels[impersonation.role] ?? impersonation.role;
+    const chain = impersonation.chain ?? [];
 
     return (
-        <div className="bg-amber-400 text-stone-950">
-            <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-                <div>
-                    <p className="text-sm font-semibold">You are impersonating {impersonation.name}</p>
-                    <p className="text-xs text-stone-800">
-                        {role}
-                        {impersonation.impersonator ? ` · started by ${impersonation.impersonator}` : ''}
-                    </p>
-                </div>
-                <Link
-                    href={route('tenant.impersonation.stop')}
-                    method="post"
-                    as="button"
-                    className="shrink-0 cursor-pointer rounded-md bg-stone-950 px-3 py-1.5 text-xs font-semibold uppercase tracking-widest text-amber-50 transition-colors duration-200 hover:bg-stone-800 focus:outline-none focus:ring-2 focus:ring-stone-950"
-                >
-                    Stop
-                </Link>
+        <div className="bg-amber-400 text-stone-950" role="status">
+            <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-6 lg:px-8">
+                <p className="min-w-0 max-w-full flex-1 break-words text-sm font-semibold leading-snug">
+                    <span className="sr-only">Impersonating </span>
+                    {chain.map((link, index) => (
+                        <span key={`${link.kind}-${index}`} className="break-words">
+                            {index > 0 && <span aria-hidden="true"> → </span>}
+                            {link.name}
+                            {link.kind === 'central' && ' (central)'}
+                            {link.kind === 'user' && ' (user)'}
+                        </span>
+                    ))}
+                </p>
+                {impersonation.canStop && (
+                    <Link
+                        href={route('tenant.impersonation.stop')}
+                        method="post"
+                        as="button"
+                        className="max-w-full shrink-0 cursor-pointer whitespace-normal break-words rounded-md bg-stone-950 px-3 py-1.5 text-center text-xs font-semibold uppercase tracking-widest text-amber-50 transition-colors duration-200 hover:bg-stone-800 focus:outline-none focus:ring-2 focus:ring-stone-950 focus:ring-offset-2 focus:ring-offset-amber-400"
+                    >
+                        {impersonation.stopLabel}
+                    </Link>
+                )}
             </div>
         </div>
     );

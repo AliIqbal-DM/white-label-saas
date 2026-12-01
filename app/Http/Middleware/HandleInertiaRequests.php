@@ -64,11 +64,11 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
-     * Null when nobody is impersonating. The banner reads the target's
-     * name and role from the signed-in tenant user, and the impersonator's
-     * name from the session record.
+     * Null when nobody is impersonating. chain is oldest first: the person
+     * who started the hop, then each target. stopLabel names the hop that
+     * Stop will leave.
      *
-     * @return array{name: string|null, role: mixed, impersonator: string|null}|null
+     * @return array{chain: list<array{name: string, kind: string}>, canStop: bool, stopLabel: string}|null
      */
     private function sharedImpersonation(Request $request): ?array
     {
@@ -76,13 +76,45 @@ class HandleInertiaRequests extends Middleware
             return null;
         }
 
+        $frames = Impersonation::frames();
         $user = $request->user('tenant');
         $role = $user?->role;
+        $roleValue = $role instanceof \BackedEnum ? $role->value : $role;
+        $chain = [];
+
+        foreach ($frames as $index => $frame) {
+            if ($index === 0) {
+                $context = (string) ($frame['context'] ?? '');
+
+                $chain[] = [
+                    'name' => (string) ($frame['impersonator_name'] ?? ''),
+                    'kind' => $context === 'central' ? 'central' : 'admin',
+                ];
+            }
+
+            $isTop = $index === array_key_last($frames);
+            $targetKind = 'admin';
+
+            if ($isTop && $roleValue === 'user') {
+                $targetKind = 'user';
+            }
+
+            $chain[] = [
+                'name' => (string) ($frame['target_name'] ?? ''),
+                'kind' => $targetKind,
+            ];
+        }
+
+        $top = $frames[array_key_last($frames)];
+        $topContext = (string) ($top['context'] ?? '');
+        $impersonator = (string) ($top['impersonator_name'] ?? '');
 
         return [
-            'name' => $user?->name,
-            'role' => $role instanceof \BackedEnum ? $role->value : $role,
-            'impersonator' => Impersonation::current()['impersonator_name'] ?? null,
+            'chain' => $chain,
+            'canStop' => true,
+            'stopLabel' => $topContext === 'tenant'
+                ? 'Back to '.$impersonator
+                : 'Back to central admin',
         ];
     }
 
