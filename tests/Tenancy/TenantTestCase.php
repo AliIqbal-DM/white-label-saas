@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Testing\TestResponse;
 use RuntimeException;
+use Stancl\Tenancy\Jobs\MigrateDatabase;
 use Tests\TestCase;
 
 /**
@@ -72,11 +73,10 @@ abstract class TenantTestCase extends TestCase
         ]);
         $this->tenantIds[] = $id;
 
-        $name = $tenant->database()->getName();
-
-        if (! str_starts_with($name, 'wl_test_')) {
-            throw new RuntimeException("Refusing to keep tenant database [{$name}].");
-        }
+        // The TenantCreated pipeline no longer creates the database.
+        // A test that needs a ready tenant builds it here. The wizard
+        // uses ProvisionTenantJob instead.
+        $this->createTenantDatabase($tenant);
 
         $tenant->domains()->create([
             'domain' => $domain,
@@ -93,6 +93,23 @@ abstract class TenantTestCase extends TestCase
         });
 
         return $tenant;
+    }
+
+    protected function createTenantDatabase(Tenant $tenant): void
+    {
+        $name = $tenant->database()->getName();
+
+        if (! str_starts_with($name, 'wl_test_')) {
+            throw new RuntimeException("Refusing to keep tenant database [{$name}].");
+        }
+
+        $manager = $tenant->database()->manager();
+
+        if (! $manager->databaseExists($name)) {
+            $manager->createDatabase($tenant);
+        }
+
+        (new MigrateDatabase($tenant))->handle();
     }
 
     /**
