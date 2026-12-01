@@ -10,6 +10,7 @@ use App\Models\ContactImport;
 use App\Models\ContactImportSkip;
 use App\Models\User;
 use App\Support\Contacts\ContactCsvFile;
+use App\Support\TenantArea;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -66,7 +67,7 @@ class ContactImportController extends Controller
         // that tenant before the job runs. Only the import id is passed.
         ImportContactsJob::dispatch($import->id);
 
-        return redirect()->route('tenant.imports.show', $import);
+        return redirect()->to(TenantArea::route('imports.show', $import));
     }
 
     public function show(Request $request, ContactImport $import): Response

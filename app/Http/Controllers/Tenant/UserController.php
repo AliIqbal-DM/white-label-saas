@@ -15,6 +15,7 @@ use App\Http\Requests\Tenant\SetUserPasswordRequest;
 use App\Http\Requests\Tenant\StoreUserRequest;
 use App\Http\Requests\Tenant\UpdateUserRequest;
 use App\Models\User;
+use App\Support\TenantArea;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -83,7 +84,7 @@ class UserController extends Controller
         );
 
         return redirect()
-            ->route('tenant.users.index')
+            ->to(TenantArea::route('users.index'))
             ->with('success', 'User created.');
     }
 
@@ -127,7 +128,7 @@ class UserController extends Controller
         }
 
         return redirect()
-            ->route('tenant.users.index')
+            ->to(TenantArea::route('users.index'))
             ->with('success', 'User updated.');
     }
 
@@ -148,7 +149,7 @@ class UserController extends Controller
         }
 
         return redirect()
-            ->route('tenant.users.index')
+            ->to(TenantArea::route('users.index'))
             ->with('success', 'User deleted.');
     }
 
@@ -159,7 +160,7 @@ class UserController extends Controller
         $setUserPassword($user, $request->validated('password'));
 
         return redirect()
-            ->route('tenant.users.edit', $user)
+            ->to(TenantArea::route('users.edit', $user))
             ->with('success', 'Password updated.');
     }
 

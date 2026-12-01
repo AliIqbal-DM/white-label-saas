@@ -11,6 +11,7 @@ use App\Http\Requests\Tenant\UpdateNoteRequest;
 use App\Models\Contact;
 use App\Models\Note;
 use App\Models\User;
+use App\Support\TenantArea;
 use Illuminate\Http\RedirectResponse;
 
 class ContactNoteController extends Controller
@@ -26,7 +27,7 @@ class ContactNoteController extends Controller
         $addNote($actor, $contact, $request->validated('body'));
 
         return redirect()
-            ->route('tenant.contacts.show', $contact)
+            ->to(TenantArea::route('contacts.show', $contact))
             ->with('success', 'Note added.');
     }
 
@@ -38,7 +39,7 @@ class ContactNoteController extends Controller
         $updateNote($note, $request->validated('body'));
 
         return redirect()
-            ->route('tenant.contacts.show', $contact)
+            ->to(TenantArea::route('contacts.show', $contact))
             ->with('success', 'Note updated.');
     }
 
@@ -50,7 +51,7 @@ class ContactNoteController extends Controller
         $deleteNote($note);
 
         return redirect()
-            ->route('tenant.contacts.show', $contact)
+            ->to(TenantArea::route('contacts.show', $contact))
             ->with('success', 'Note deleted.');
     }
 
