@@ -4,8 +4,6 @@ namespace Tests\Tenancy;
 
 use App\Actions\Tenants\CreateTenant;
 use App\Enums\TenantRole;
-use App\Exceptions\TenantProvisioningException;
-use App\Models\Domain;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -80,7 +78,7 @@ class CreateTenantTest extends TenantTestCase
         $this->assertAuthenticated('tenant');
     }
 
-    public function test_a_failure_after_the_database_exists_removes_the_tenant(): void
+    public function test_a_failure_while_provisioning_marks_the_tenant_failed(): void
     {
         User::creating(function () {
             throw new RuntimeException('forced failure after the database was created');
@@ -102,14 +100,18 @@ class CreateTenantTest extends TenantTestCase
                 ],
             );
             $this->fail('Provisioning should have failed.');
-        } catch (TenantProvisioningException $exception) {
-            $this->assertSame('The tenant could not be created.', $exception->getMessage());
-            $this->assertInstanceOf(RuntimeException::class, $exception->getPrevious());
+        } catch (RuntimeException $exception) {
+            $this->assertSame('forced failure after the database was created', $exception->getMessage());
+        } finally {
+            User::flushEventListeners();
+            User::clearBootedModels();
         }
 
-        $this->assertNull(Tenant::query()->find('acme'));
-        $this->assertSame(0, Domain::query()->count());
-        $this->assertFalse($this->databaseExists('wl_test_acme'));
+        $tenant = Tenant::query()->find('acme');
+
+        $this->assertNotNull($tenant);
+        $this->assertTrue($tenant->isFailed());
+        $this->assertStringStartsWith('admin:', (string) $tenant->provisioning_error);
     }
 
     public function test_an_existing_id_is_rejected_before_a_database_is_created(): void

@@ -10,6 +10,7 @@ use App\Actions\Tenants\CreateTenant;
 use App\Actions\Tenants\DeleteTenant;
 use App\Actions\Users\CreateUser;
 use App\Enums\TenantRole;
+use App\Jobs\ProvisionTenantJob;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -61,13 +62,24 @@ class DemoTenantsSeeder extends Seeder
      */
     private function create(array $definition): void
     {
+        // queue: false so this does not also push a redis job. The demo
+        // has to be ready before the users and contacts below are inserted,
+        // and db:seed does not wait for a worker.
         $tenant = app(CreateTenant::class)(
             $definition['id'],
             $definition['name'],
             $definition['domains'],
             $definition['admin'],
             $definition['branding'],
+            false,
         );
+
+        ProvisionTenantJob::dispatchSync($tenant->getTenantKey());
+
+        // The job marks the row active. This instance was loaded before
+        // that, and a stale provisioning status would skip the tenant
+        // database connection.
+        $tenant->refresh();
 
         app(UploadBrandAsset::class)($tenant, 'logo', $this->asset($definition['logo']));
         app(UploadBrandAsset::class)($tenant, 'favicon', $this->asset($definition['favicon']));

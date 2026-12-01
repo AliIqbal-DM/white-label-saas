@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Central;
 
 use App\Actions\Tenants\CreateTenant;
-use App\Exceptions\TenantProvisioningException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Central\StoreTenantRequest;
 use App\Http\Requests\Central\TenantWizardRules;
@@ -51,8 +50,6 @@ class TenantCreateController extends Controller
     {
         $this->authorize('create', Tenant::class);
 
-        $admin = $request->validated('admin');
-
         try {
             $tenant = $createTenant(
                 $request->validated('id'),
@@ -61,11 +58,7 @@ class TenantCreateController extends Controller
                     'domain' => $domain['domain'],
                     'is_primary' => $domain['is_primary'],
                 ])->all(),
-                [
-                    'name' => $admin['name'],
-                    'email' => $admin['email'],
-                    'password' => $admin['password'],
-                ],
+                $request->provisioningAdmin(),
                 $request->validated('branding'),
             );
         } catch (ValidationException $exception) {
@@ -74,14 +67,11 @@ class TenantCreateController extends Controller
                 TenantWizardRules::firstInvalidStep(array_keys($exception->errors())),
                 $exception->errors(),
             );
-        } catch (TenantProvisioningException) {
-            return $this->backToWizard($request, 'review')
-                ->with('error', 'The tenant could not be created. Nothing was saved.');
         }
 
         return redirect()
             ->route('central.tenants.show', $tenant)
-            ->with('success', 'Tenant created.');
+            ->with('success', 'Tenant created. Setting it up in the background.');
     }
 
     /**

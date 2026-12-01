@@ -5,7 +5,6 @@ namespace Tests\Tenancy;
 use App\Enums\CentralRole;
 use App\Http\Requests\Central\TenantWizardRules;
 use App\Models\CentralAdmin;
-use App\Models\Domain;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -367,7 +366,7 @@ class CreateTenantWizardTest extends TenantTestCase
         $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
             ->post(route('central.tenants.store'), $this->payload())
             ->assertRedirect(route('central.tenants.show', 'acme-desk'))
-            ->assertSessionHas('success', 'Tenant created.');
+            ->assertSessionHas('success', 'Tenant created. Setting it up in the background.');
 
         $tenant = Tenant::query()->find('acme-desk');
 
@@ -389,7 +388,7 @@ class CreateTenantWizardTest extends TenantTestCase
         ])->assertRedirect(route('tenant.dashboard'));
     }
 
-    public function test_a_failed_creation_leaves_nothing_behind(): void
+    public function test_a_failed_provisioning_keeps_the_tenant_and_hides_the_password(): void
     {
         User::creating(function () {
             throw new RuntimeException('forced failure after the database was created');
@@ -397,23 +396,23 @@ class CreateTenantWizardTest extends TenantTestCase
 
         $this->tenantIds[] = 'acme';
 
-        $response = $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
-            ->post(route('central.tenants.store'), $this->payload('Acme', 'acme', 'acme', 'wizard-secret-password'));
+        try {
+            $this->actingAs($this->admin(CentralRole::SuperAdmin), 'central')
+                ->post(route('central.tenants.store'), $this->payload('Acme', 'acme', 'acme', 'wizard-secret-password'));
+        } finally {
+            User::flushEventListeners();
+            User::clearBootedModels();
+        }
 
-        $response->assertRedirect(route('central.tenants.create'));
-        $response->assertSessionHas('error', 'The tenant could not be created. Nothing was saved.');
-        $response->assertSessionHas('wizard_step', 'review');
+        $tenant = Tenant::query()->find('acme');
 
-        $draft = session('draft');
+        $this->assertNotNull($tenant);
+        $this->assertTrue($tenant->isFailed());
+        $this->assertStringStartsWith('admin:', (string) $tenant->provisioning_error);
+        $this->assertStringNotContainsString('wizard-secret-password', (string) json_encode(session()->all()));
 
-        $this->assertSame('Acme', $draft['name']);
-        $this->assertArrayNotHasKey('password', $draft['admin']);
-        $this->assertStringNotContainsString('wizard-secret-password', (string) $response->headers->get('Location'));
-        $this->assertStringNotContainsString('wizard-secret-password', json_encode(session()->all()));
-
-        $this->assertNull(Tenant::query()->find('acme'));
-        $this->assertSame(0, Domain::query()->count());
-        $this->assertFalse($this->databaseExists('wl_test_acme'));
+        $raw = DB::table('tenants')->where('id', 'acme')->value('data');
+        $this->assertStringNotContainsString('wizard-secret-password', (string) $raw);
     }
 
     public function test_a_final_validation_error_returns_to_the_first_failing_step(): void

@@ -49,6 +49,31 @@ class ValidTenantId implements ValidationRule
 
         if (Tenant::query()->whereKey($id)->exists()) {
             $fail('A tenant with this ID already exists.');
+
+            return;
         }
+
+        if ($this->databaseAlreadyExists($id)) {
+            $fail('A database for this ID already exists.');
+        }
+    }
+
+    /**
+     * The id is the database name. A leftover database from a deleted
+     * tenant would make provisioning fail later, so reject it here.
+     */
+    private function databaseAlreadyExists(string $id): bool
+    {
+        $tenant = new Tenant;
+        $tenant->id = $id;
+
+        $prefix = (string) config('tenancy.database.prefix');
+        $database = $tenant->database()->getName();
+
+        if (! str_starts_with($prefix, 'wl_') || ! str_starts_with($database, $prefix)) {
+            return false;
+        }
+
+        return $tenant->database()->manager()->databaseExists($database);
     }
 }

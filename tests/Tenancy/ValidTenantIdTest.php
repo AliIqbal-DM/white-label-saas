@@ -3,11 +3,22 @@
 namespace Tests\Tenancy;
 
 use App\Rules\ValidTenantId;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Validator as ValidatorInstance;
+use RuntimeException;
 
 class ValidTenantIdTest extends TenantTestCase
 {
+    protected function tearDown(): void
+    {
+        if (isset($this->app)) {
+            $this->dropTestDatabase('wl_test_leftover');
+        }
+
+        parent::tearDown();
+    }
+
     public function test_it_accepts_lowercase_letters_numbers_and_single_dashes(): void
     {
         foreach (['acme', 'acme-corp-2', str_repeat('a', 50)] as $id) {
@@ -60,6 +71,26 @@ class ValidTenantIdTest extends TenantTestCase
 
         $this->assertTrue($validator->fails());
         $this->assertSame('A tenant with this ID already exists.', $validator->errors()->first('id'));
+    }
+
+    public function test_it_rejects_an_id_whose_database_already_exists(): void
+    {
+        $this->dropTestDatabase('wl_test_leftover');
+        DB::statement('CREATE DATABASE `wl_test_leftover`');
+
+        $validator = $this->validator('leftover');
+
+        $this->assertTrue($validator->fails());
+        $this->assertSame('A database for this ID already exists.', $validator->errors()->first('id'));
+    }
+
+    private function dropTestDatabase(string $database): void
+    {
+        if (! str_starts_with($database, 'wl_test_')) {
+            throw new RuntimeException("Refusing to drop [{$database}].");
+        }
+
+        DB::statement("DROP DATABASE IF EXISTS `{$database}`");
     }
 
     private function validator(mixed $id): ValidatorInstance
