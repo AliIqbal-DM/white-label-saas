@@ -76,9 +76,9 @@ class DemoTenantsSeeder extends Seeder
 
         ProvisionTenantJob::dispatchSync($tenant->getTenantKey());
 
-        // The job marks the row active. This instance was loaded before
-        // that, and a stale provisioning status would skip the tenant
-        // database connection.
+        // dispatchSync updates the stored row. This instance still has
+        // status provisioning and the password hash, and a later save
+        // would write them back.
         $tenant->refresh();
 
         app(UploadBrandAsset::class)($tenant, 'logo', $this->asset($definition['logo']));

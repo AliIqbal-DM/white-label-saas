@@ -32,13 +32,6 @@ class ProvisionTenantJob implements ShouldQueue
 
     public int $timeout = 120;
 
-    /**
-     * Web requests for a provisioning tenant must not open its database.
-     * This job sets the flag so its own steps still can. See
-     * App\Tenancy\DatabaseTenancyBootstrapper.
-     */
-    public static bool $connecting = false;
-
     public function __construct(public string $tenantId)
     {
         // The default connection. Only the queue name is different, so a
@@ -48,8 +41,6 @@ class ProvisionTenantJob implements ShouldQueue
 
     public function handle(): void
     {
-        self::$connecting = true;
-
         try {
             $tenant = Tenant::query()->find($this->tenantId);
 
@@ -57,14 +48,14 @@ class ProvisionTenantJob implements ShouldQueue
                 return;
             }
 
+            // The database exists before migrate, admin, or branding, so
+            // stancl's bootstrapper can connect normally for those steps.
             $this->createDatabase($tenant);
             $this->migrate($tenant);
             $this->createAdmin($tenant);
             $this->applyBranding($tenant);
             $this->finish($tenant);
         } finally {
-            self::$connecting = false;
-
             // Tenant::run() does not end tenancy when the callback throws.
             if (tenancy()->initialized) {
                 tenancy()->end();
