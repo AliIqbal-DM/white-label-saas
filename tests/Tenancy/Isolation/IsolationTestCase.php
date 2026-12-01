@@ -152,8 +152,11 @@ abstract class IsolationTestCase extends TenantTestCase
     {
         $this->leaveTenant();
 
+        $this->markOwner($tenant);
+        $this->leaveTenant();
+
         $response = $this->actingAs($admin, 'central')->post(
-            route('central.tenants.users.impersonate', ['tenant' => $tenant, 'user' => $userId]),
+            route('central.tenants.impersonate-owner', $tenant),
             [],
             ['X-Inertia' => 'true'],
         );

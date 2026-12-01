@@ -12,10 +12,10 @@ use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 /**
- * Ends an impersonation whose session record is older than
- * config('impersonation.max_minutes'). A normal tenant session has no
- * record and is left alone. A central impersonation is sent to the central
- * tenant page. A tenant impersonation logs the original admin back in.
+ * Ends a chain whose root frame is older than
+ * config('impersonation.max_minutes'). The cap is the whole chain: a
+ * second hop does not start the hour again. A normal tenant session has
+ * no stack and is left alone.
  *
  * A missing or unreadable started_at is treated as over the limit so a
  * tampered session cannot last forever.
@@ -24,9 +24,9 @@ class EnforceImpersonationLimit
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $current = Impersonation::current();
+        $root = Impersonation::root();
 
-        if ($current === null || ! $this->overLimit($current)) {
+        if ($root === null || ! $this->overLimit($root)) {
             return $next($request);
         }
 
@@ -34,11 +34,11 @@ class EnforceImpersonationLimit
     }
 
     /**
-     * @param  array<string, mixed>  $current
+     * @param  array<string, mixed>  $root
      */
-    private function overLimit(array $current): bool
+    private function overLimit(array $root): bool
     {
-        $startedAt = $current['started_at'] ?? null;
+        $startedAt = $root['started_at'] ?? null;
 
         if (! is_string($startedAt) || $startedAt === '') {
             return true;

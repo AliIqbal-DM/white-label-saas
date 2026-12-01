@@ -16,6 +16,7 @@ export default function Show({
     abilities,
     brandingUrl,
     auditUrl = null,
+    owner = null,
     users = [],
     userSearch = '',
     dnsTarget = '',
@@ -25,7 +26,7 @@ export default function Show({
     const [confirmingDelete, setConfirmingDelete] = useState(
         Boolean(errors.name),
     );
-    const [loggingInAs, setLoggingInAs] = useState(null);
+    const [confirmingOwner, setConfirmingOwner] = useState(false);
     const userQuery = useForm({
         search: userSearch,
     });
@@ -86,15 +87,10 @@ export default function Show({
 
         // Inertia::location answers with 409 and X-Inertia-Location.
         // The client follows that as a full visit to the tenant host.
-        impersonateForm.post(
-            route('central.tenants.users.impersonate', [
-                tenant.id,
-                loggingInAs.id,
-            ]),
-        );
+        impersonateForm.post(route('central.tenants.impersonate-owner', tenant.id));
     };
 
-    const canLogInAs = abilities.impersonate && tenant.status === 'active';
+    const canLogInAs = abilities.impersonate && tenant.status === 'active' && owner;
 
     const retryProvisioning = (event) => {
         event.preventDefault();
@@ -414,18 +410,59 @@ export default function Show({
                         </table>
                     </section>
 
+                    {usersReady && owner && (
+                        <section className="overflow-hidden bg-white shadow-sm sm:rounded-lg">
+                            <div className="border-b border-gray-200 px-6 py-4">
+                                <h3 className="text-base font-semibold text-gray-900">
+                                    Owner
+                                </h3>
+                            </div>
+                            <div className="flex flex-col gap-4 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="min-w-0">
+                                    <p className="break-words text-sm font-medium text-gray-900">
+                                        {owner.name}
+                                    </p>
+                                    <p className="break-all text-sm text-gray-600">
+                                        {owner.email}
+                                    </p>
+                                </div>
+                                {canLogInAs && (
+                                    <PrimaryButton
+                                        type="button"
+                                        className="cursor-pointer justify-center"
+                                        onClick={() => setConfirmingOwner(true)}
+                                    >
+                                        Log in as owner
+                                    </PrimaryButton>
+                                )}
+                            </div>
+                            {abilities.impersonate && tenant.status === 'suspended' && (
+                                <p className="px-6 pb-4 text-sm text-gray-600">
+                                    Reactivate this tenant to log in as the owner.
+                                </p>
+                            )}
+                        </section>
+                    )}
+
+                    {usersReady && !owner && (
+                        <section className="overflow-hidden bg-white shadow-sm sm:rounded-lg">
+                            <div className="border-b border-gray-200 px-6 py-4">
+                                <h3 className="text-base font-semibold text-gray-900">
+                                    Owner
+                                </h3>
+                            </div>
+                            <p className="px-6 py-4 text-sm text-gray-600">
+                                This tenant has no owner.
+                            </p>
+                        </section>
+                    )}
+
                     <section className="overflow-hidden bg-white shadow-sm sm:rounded-lg">
                         <div className="border-b border-gray-200 px-6 py-4">
                             <h3 className="text-base font-semibold text-gray-900">
                                 Tenant users
                             </h3>
                         </div>
-
-                        {abilities.impersonate && tenant.status === 'suspended' && (
-                            <p className="px-6 py-4 text-sm text-gray-600">
-                                Reactivate this tenant to log in as a user.
-                            </p>
-                        )}
 
                         {!usersReady && (
                             <p className="px-6 py-4 text-sm text-gray-600">
@@ -473,20 +510,13 @@ export default function Show({
                                     <th className="px-6 py-3 font-medium">
                                         Role
                                     </th>
-                                    {canLogInAs && (
-                                        <th className="px-6 py-3 font-medium">
-                                            <span className="sr-only">
-                                                Actions
-                                            </span>
-                                        </th>
-                                    )}
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-200">
                                 {users.length === 0 ? (
                                     <tr>
                                         <td
-                                            colSpan={canLogInAs ? 4 : 3}
+                                            colSpan={3}
                                             className="px-6 py-4 text-gray-500"
                                         >
                                             No users match that search.
@@ -498,25 +528,12 @@ export default function Show({
                                             <td className="px-6 py-4 text-gray-900">
                                                 {user.name}
                                             </td>
-                                            <td className="px-6 py-4 text-gray-700">
+                                            <td className="break-all px-6 py-4 text-gray-700">
                                                 {user.email}
                                             </td>
                                             <td className="px-6 py-4">
                                                 <UserRoleBadge role={user.role} />
                                             </td>
-                                            {canLogInAs && (
-                                                <td className="px-6 py-4 text-right">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            setLoggingInAs(user)
-                                                        }
-                                                        className="text-sm font-medium text-gray-700 hover:text-gray-900"
-                                                    >
-                                                        Log in as
-                                                    </button>
-                                                </td>
-                                            )}
                                         </tr>
                                     ))
                                 )}
@@ -587,26 +604,33 @@ export default function Show({
             </Modal>
 
             <Modal
-                show={loggingInAs !== null}
-                onClose={() => setLoggingInAs(null)}
+                show={confirmingOwner}
+                onClose={() => setConfirmingOwner(false)}
             >
                 <form onSubmit={confirmLoginAs} className="p-6">
                     <h2 className="text-lg font-medium text-gray-900">
-                        Log in as {loggingInAs?.name}
+                        Log in as {owner?.name}
                     </h2>
 
                     <p className="mt-2 text-sm text-gray-600">
-                        You will open {tenant.name} as {loggingInAs?.name}.
+                        You will open {tenant.name} as the owner, {owner?.name}.
                         The link works once and expires in a minute.
                     </p>
 
-                    <div className="mt-6 flex justify-end gap-3">
-                        <SecondaryButton onClick={() => setLoggingInAs(null)}>
+                    <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                        <SecondaryButton
+                            type="button"
+                            onClick={() => setConfirmingOwner(false)}
+                            className="cursor-pointer justify-center"
+                        >
                             Cancel
                         </SecondaryButton>
 
-                        <PrimaryButton disabled={impersonateForm.processing}>
-                            Log in as
+                        <PrimaryButton
+                            disabled={impersonateForm.processing}
+                            className="cursor-pointer justify-center"
+                        >
+                            Log in as owner
                         </PrimaryButton>
                     </div>
                 </form>

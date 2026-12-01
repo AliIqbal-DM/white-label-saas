@@ -13,7 +13,8 @@ use Illuminate\Console\Command;
  * moment the limit was reached.
  *
  * Each row is closed with markEnded(), which sets only the two end
- * columns and only while the row is still open.
+ * columns and only while the row is still open. A child hop is just
+ * another open row, so it is closed the same way.
  */
 class CloseStaleImpersonations extends Command
 {

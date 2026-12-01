@@ -10,11 +10,14 @@ use App\Models\User;
 class StartCentralImpersonation
 {
     /**
-     * Create a single-use token and return the tenant URL that redeems it.
-     * The package row has no impersonator, so those columns are filled on
-     * the token it just returned.
+     * Create a single-use token for the tenant owner and return the URL
+     * that redeems it. The package row has no impersonator, so those
+     * columns are filled on the token it just returned.
+     *
+     * A central admin never picks a user. The only account they can open
+     * is the one with is_owner set.
      */
-    public function __invoke(CentralAdmin $admin, Tenant $tenant, string $userId): string
+    public function __invoke(CentralAdmin $admin, Tenant $tenant): string
     {
         if (! $admin->can('impersonate', $tenant)) {
             abort(403);
@@ -28,15 +31,15 @@ class StartCentralImpersonation
             throw new ImpersonationException('Reactivate this tenant first.');
         }
 
-        $exists = $tenant->run(fn () => User::query()->whereKey($userId)->exists());
+        $owner = $tenant->run(fn () => User::query()->where('is_owner', true)->first());
 
-        if (! $exists) {
-            throw new ImpersonationException('That user does not exist.');
+        if (! $owner instanceof User) {
+            throw new ImpersonationException('This tenant has no owner.');
         }
 
-        // '/' sends the browser to the role's own dashboard. An admin
-        // lands on /admin and a user lands on /app.
-        $token = tenancy()->impersonate($tenant, $userId, '/', 'tenant');
+        // '/' sends the browser to the role's own dashboard. The owner
+        // is an admin, so they land on /admin.
+        $token = tenancy()->impersonate($tenant, (string) $owner->getKey(), '/', 'tenant');
 
         $token->impersonator_type = 'central_admin';
         $token->impersonator_id = $admin->getKey();

@@ -124,6 +124,9 @@ export default function Index({ logs, filters, tenants }) {
                                             Duration
                                         </th>
                                         <th className="px-4 py-3 font-medium">
+                                            Real actor
+                                        </th>
+                                        <th className="px-4 py-3 font-medium">
                                             Who
                                         </th>
                                         <th className="px-4 py-3 font-medium">
@@ -134,6 +137,9 @@ export default function Index({ logs, filters, tenants }) {
                                         </th>
                                         <th className="px-4 py-3 font-medium">
                                             Context
+                                        </th>
+                                        <th className="px-4 py-3 font-medium">
+                                            Depth
                                         </th>
                                         <th className="px-4 py-3 font-medium">
                                             How it ended
@@ -147,7 +153,7 @@ export default function Index({ logs, filters, tenants }) {
                                     {logs.data.length === 0 && (
                                         <tr>
                                             <td
-                                                colSpan="9"
+                                                colSpan="11"
                                                 className="px-4 py-8 text-center text-gray-500"
                                             >
                                                 No impersonations match.
@@ -175,6 +181,32 @@ export default function Index({ logs, filters, tenants }) {
                                                 {log.duration ?? '—'}
                                             </td>
                                             <td className="px-4 py-4">
+                                                {log.real_actor_name ? (
+                                                    <>
+                                                        <div className="font-medium text-gray-900">
+                                                            {log.real_actor_name}
+                                                        </div>
+                                                        <div className="break-all text-gray-500">
+                                                            {log.real_actor_email}
+                                                        </div>
+                                                        {log.real_actor_label && (
+                                                            <div className="mt-1">
+                                                                <Badge>
+                                                                    {log.real_actor_label}
+                                                                </Badge>
+                                                            </div>
+                                                        )}
+                                                    </>
+                                                ) : (
+                                                    <span className="text-gray-500">—</span>
+                                                )}
+                                            </td>
+                                            <td className={`px-4 py-4 ${log.via ? 'border-l-4 border-amber-300' : ''}`}>
+                                                {log.via && (
+                                                    <div className="mb-1 break-words text-xs text-gray-600">
+                                                        {log.via}
+                                                    </div>
+                                                )}
                                                 <div className="font-medium text-gray-900">
                                                     {log.impersonator_name}
                                                 </div>
@@ -207,6 +239,9 @@ export default function Index({ logs, filters, tenants }) {
                                             </td>
                                             <td className="px-4 py-4">
                                                 <Badge>{log.context_label}</Badge>
+                                            </td>
+                                            <td className="whitespace-nowrap px-4 py-4 text-gray-700">
+                                                {log.depth}
                                             </td>
                                             <td className="whitespace-nowrap px-4 py-4 text-gray-700">
                                                 {log.ended_reason_label ?? '—'}

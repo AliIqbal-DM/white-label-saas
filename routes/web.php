@@ -9,9 +9,9 @@ use App\Http\Controllers\Central\TenantController;
 use App\Http\Controllers\Central\TenantCreateController;
 use App\Http\Controllers\Central\TenantCredentialController;
 use App\Http\Controllers\Central\TenantDomainController;
+use App\Http\Controllers\Central\TenantOwnerImpersonationController;
 use App\Http\Controllers\Central\TenantProvisioningController;
 use App\Http\Controllers\Central\TenantStatusController;
-use App\Http\Controllers\Central\TenantUserImpersonationController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -80,8 +80,8 @@ foreach (config('tenancy.central_domains') as $domain) {
                     ->name('tenants.branding.assets.show')
                     ->whereIn('kind', ['logo', 'favicon']);
 
-                Route::post('tenants/{tenant}/users/{user}/impersonate', [TenantUserImpersonationController::class, 'store'])
-                    ->name('tenants.users.impersonate');
+                Route::post('tenants/{tenant}/impersonate-owner', [TenantOwnerImpersonationController::class, 'store'])
+                    ->name('tenants.impersonate-owner');
 
                 Route::post('tenants/{tenant}/credentials/reveal', [TenantCredentialController::class, 'reveal'])
                     ->name('tenants.credentials.reveal');

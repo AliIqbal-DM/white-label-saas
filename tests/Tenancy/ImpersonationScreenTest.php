@@ -71,7 +71,7 @@ class ImpersonationScreenTest extends TenantTestCase
             ->assertInertia(fn (Assert $page) => $page->where('canImpersonate', false));
     }
 
-    public function test_log_in_as_is_hidden_while_impersonating(): void
+    public function test_the_owner_impersonated_by_central_can_log_in_as_a_user(): void
     {
         $tenant = $this->createTenant('acme', 'acme.platform.test', [
             'name' => 'Ada',
@@ -97,18 +97,21 @@ class ImpersonationScreenTest extends TenantTestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('auth.user.email', 'ada@acme.test')
-                ->where('impersonation.impersonator', 'Sam Support')
+                ->where('impersonation.chain.0.name', 'Sam Support')
+                ->where('impersonation.stopLabel', 'Back to central admin')
                 ->where('users.data', function ($rows) {
                     $rows = collect($rows);
+                    $bea = $rows->firstWhere('name', 'Bea');
+                    $ada = $rows->firstWhere('name', 'Ada');
 
-                    return $rows->isNotEmpty()
-                        && $rows->every(fn ($row) => ($row['canImpersonate'] ?? null) === false);
+                    return $bea['canImpersonate'] === true
+                        && $ada['canImpersonate'] === false;
                 }));
 
         $this->replaySession($redeem)
             ->get('http://acme.platform.test/admin/users/'.$beaId.'/edit')
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->where('canImpersonate', false));
+            ->assertInertia(fn (Assert $page) => $page->where('canImpersonate', true));
     }
 
     public function test_the_banner_and_stop_return_the_admin_to_the_users_page(): void
@@ -141,15 +144,18 @@ class ImpersonationScreenTest extends TenantTestCase
                 ->component('Tenant/App/Dashboard')
                 ->where('auth.user.name', 'Bea')
                 ->where('auth.user.email', 'bea@acme.test')
-                ->where('impersonation.name', 'Bea')
-                ->where('impersonation.role', 'user')
-                ->where('impersonation.impersonator', 'Ada'));
+                ->where('impersonation.chain', [
+                    ['name' => 'Ada', 'kind' => 'admin'],
+                    ['name' => 'Bea', 'kind' => 'user'],
+                ])
+                ->where('impersonation.canStop', true)
+                ->where('impersonation.stopLabel', 'Back to Ada'));
 
         $stop = $this->replaySession($started)
             ->post('http://acme.platform.test/impersonation/stop');
 
         $stop->assertRedirect('http://acme.platform.test/admin/users');
-        $stop->assertSessionMissing('impersonation');
+        $stop->assertSessionMissing('impersonation_stack');
 
         $this->replaySession($stop)
             ->get('http://acme.platform.test/admin/users')
@@ -585,8 +591,11 @@ class ImpersonationScreenTest extends TenantTestCase
 
     private function redeemCentral(CentralAdmin $admin, Tenant $tenant, int $userId): TestResponse
     {
+        $this->markOwner($tenant);
+        $this->discardSession();
+
         $response = $this->actingAs($admin, 'central')->post(
-            route('central.tenants.users.impersonate', ['tenant' => $tenant, 'user' => $userId]),
+            route('central.tenants.impersonate-owner', $tenant),
             [],
             ['X-Inertia' => 'true'],
         );

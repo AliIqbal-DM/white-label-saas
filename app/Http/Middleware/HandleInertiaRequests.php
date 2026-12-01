@@ -64,11 +64,13 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
-     * Null when nobody is impersonating. The banner reads the target's
-     * name and role from the signed-in tenant user, and the impersonator's
-     * name from the session record.
+     * Null when nobody is impersonating. chain is oldest first: the person
+     * who started the hop, then each target. Every name has a kind:
+     * central, owner, admin, or user. The owner is the tenant user with
+     * is_owner. Frames store names, not that flag, so it is read here.
+     * stopLabel names the hop that Stop will leave.
      *
-     * @return array{name: string|null, role: mixed, impersonator: string|null}|null
+     * @return array{chain: list<array{name: string, kind: string}>, canStop: bool, stopLabel: string}|null
      */
     private function sharedImpersonation(Request $request): ?array
     {
@@ -76,14 +78,65 @@ class HandleInertiaRequests extends Middleware
             return null;
         }
 
+        $frames = Impersonation::frames();
         $user = $request->user('tenant');
         $role = $user?->role;
+        $roleValue = $role instanceof \BackedEnum ? $role->value : $role;
+        $ownerId = User::query()->where('is_owner', true)->value('id');
+        $chain = [];
+
+        foreach ($frames as $index => $frame) {
+            if ($index === 0) {
+                $context = (string) ($frame['context'] ?? '');
+
+                $chain[] = [
+                    'name' => (string) ($frame['impersonator_name'] ?? ''),
+                    'kind' => $context === 'central'
+                        ? 'central'
+                        : $this->impersonationKind($frame['impersonator_id'] ?? null, $ownerId, false, $roleValue),
+                ];
+            }
+
+            $chain[] = [
+                'name' => (string) ($frame['target_name'] ?? ''),
+                'kind' => $this->impersonationKind(
+                    $frame['target_user_id'] ?? null,
+                    $ownerId,
+                    $index === array_key_last($frames),
+                    $roleValue,
+                ),
+            ];
+        }
+
+        $top = $frames[array_key_last($frames)];
+        $topContext = (string) ($top['context'] ?? '');
+        $impersonator = (string) ($top['impersonator_name'] ?? '');
 
         return [
-            'name' => $user?->name,
-            'role' => $role instanceof \BackedEnum ? $role->value : $role,
-            'impersonator' => Impersonation::current()['impersonator_name'] ?? null,
+            'chain' => $chain,
+            'canStop' => true,
+            'stopLabel' => $topContext === 'tenant'
+                ? 'Back to '.$impersonator
+                : 'Back to central admin',
         ];
+    }
+
+    /**
+     * The signed-in user is the top target, so their role distinguishes a
+     * user from an admin. Anyone else in the chain is an admin, and the
+     * owner id picks out the owner among them.
+     */
+    private function impersonationKind(mixed $userId, mixed $ownerId, bool $isSignedInUser, mixed $roleValue): string
+    {
+        if ($ownerId !== null && (string) $userId === (string) $ownerId) {
+            return 'owner';
+        }
+
+        if ($isSignedInUser && $roleValue === 'user') {
+            return 'user';
+        }
+
+        return 'admin';
     }
 
     /**

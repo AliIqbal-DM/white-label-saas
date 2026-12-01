@@ -18,16 +18,16 @@ class ImpersonationIsolationTest extends IsolationTestCase
     {
         $this->tenants();
 
-        $beaId = $this->userId($this->acme, 'bea@acme.test');
-        $ginaId = $this->userId($this->globex, 'gina@globex.test');
-        $this->assertSame($beaId, $ginaId);
+        $adaId = $this->userId($this->acme, 'ada@acme.test');
+        $gusId = $this->userId($this->globex, 'gus@globex.test');
+        $this->assertSame($adaId, $gusId);
 
         $admin = CentralAdmin::factory()->create([
             'name' => 'Sam Support',
             'email' => 'sam@platform.test',
             'role' => CentralRole::Support,
         ]);
-        $url = $this->impersonationUrl($admin, $this->acme, $beaId);
+        $url = $this->impersonationUrl($admin, $this->acme, $adaId);
         $token = basename((string) parse_url($url, PHP_URL_PATH));
         $globexUrl = str_replace('acme.platform.test', 'globex.platform.test', $url);
 
@@ -38,19 +38,19 @@ class ImpersonationIsolationTest extends IsolationTestCase
         $this->get('http://globex.platform.test/admin')
             ->assertRedirect(route('tenant.login'));
 
-        $this->globex->run(function () use ($ginaId) {
-            $this->assertSame('Gina', User::query()->findOrFail($ginaId)->name);
+        $this->globex->run(function () use ($gusId) {
+            $this->assertSame('Gus Admin', User::query()->findOrFail($gusId)->name);
         });
 
         $redeem = $this->get($url);
         $redeem->assertRedirect('http://acme.platform.test');
 
         $this->replaySession($redeem)
-            ->get('http://acme.platform.test/app')
+            ->get('http://acme.platform.test/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('auth.user.email', 'bea@acme.test')
-                ->where('auth.user.name', 'Bea'));
+                ->where('auth.user.email', 'ada@acme.test')
+                ->where('auth.user.name', 'Ada Admin'));
 
         $this->leaveTenant();
 
@@ -88,17 +88,17 @@ class ImpersonationIsolationTest extends IsolationTestCase
     {
         $this->tenants();
 
-        $beaId = $this->userId($this->acme, 'bea@acme.test');
-        $ginaId = $this->userId($this->globex, 'gina@globex.test');
-        $this->assertSame($beaId, $ginaId);
+        $adaId = $this->userId($this->acme, 'ada@acme.test');
+        $gusId = $this->userId($this->globex, 'gus@globex.test');
+        $this->assertSame($adaId, $gusId);
 
         $admin = CentralAdmin::factory()->create([
             'name' => 'Sam Support',
             'role' => CentralRole::Support,
         ]);
 
-        $acmeUrl = $this->impersonationUrl($admin, $this->acme, $beaId);
-        $globexUrl = $this->impersonationUrl($admin, $this->globex, $ginaId);
+        $acmeUrl = $this->impersonationUrl($admin, $this->acme, $adaId);
+        $globexUrl = $this->impersonationUrl($admin, $this->globex, $gusId);
         $acmeToken = basename((string) parse_url($acmeUrl, PHP_URL_PATH));
         $globexToken = basename((string) parse_url($globexUrl, PHP_URL_PATH));
 
@@ -110,9 +110,9 @@ class ImpersonationIsolationTest extends IsolationTestCase
         $acme->assertRedirect('http://acme.platform.test');
 
         $this->replaySession($acme)
-            ->get('http://acme.platform.test/app')
+            ->get('http://acme.platform.test/admin')
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->where('auth.user.email', 'bea@acme.test'));
+            ->assertInertia(fn (Assert $page) => $page->where('auth.user.email', 'ada@acme.test'));
 
         $this->leaveTenant();
 
@@ -125,11 +125,11 @@ class ImpersonationIsolationTest extends IsolationTestCase
         $globex->assertRedirect('http://globex.platform.test');
 
         $this->replaySession($globex)
-            ->get('http://globex.platform.test/app')
+            ->get('http://globex.platform.test/admin')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('auth.user.email', 'gina@globex.test')
-                ->where('auth.user.name', 'Gina'));
+                ->where('auth.user.email', 'gus@globex.test')
+                ->where('auth.user.name', 'Gus Admin'));
 
         $this->replaySession($globex)
             ->get('http://acme.platform.test/admin')
@@ -191,7 +191,7 @@ class ImpersonationIsolationTest extends IsolationTestCase
         $this->globex->update(['name' => 'Globex Incorporated']);
 
         $beaId = $this->userId($this->acme, 'bea@acme.test');
-        $ginaId = $this->userId($this->globex, 'gina@globex.test');
+        $gusId = $this->userId($this->globex, 'gus@globex.test');
         $adaId = $this->userId($this->acme, 'ada@acme.test');
 
         $login = $this->login('acme.platform.test', 'ada@acme.test');
@@ -205,7 +205,7 @@ class ImpersonationIsolationTest extends IsolationTestCase
             'email' => 'sam@platform.test',
             'role' => CentralRole::Support,
         ]);
-        $url = $this->impersonationUrl($central, $this->globex, $ginaId);
+        $url = $this->impersonationUrl($central, $this->globex, $gusId);
         $this->get($url)->assertRedirect('http://globex.platform.test');
 
         $this->leaveTenant();
@@ -230,9 +230,12 @@ class ImpersonationIsolationTest extends IsolationTestCase
         $this->assertSame($central->id, $centralLog->impersonator_id);
         $this->assertSame('Sam Support', $centralLog->impersonator_name);
         $this->assertSame('sam@platform.test', $centralLog->impersonator_email);
-        $this->assertSame((string) $ginaId, $centralLog->target_user_id);
-        $this->assertSame('Gina', $centralLog->target_name);
-        $this->assertSame('gina@globex.test', $centralLog->target_email);
+        $this->assertSame((string) $gusId, $centralLog->target_user_id);
+        $this->assertSame('Gus Admin', $centralLog->target_name);
+        $this->assertSame('gus@globex.test', $centralLog->target_email);
+        $this->assertSame(1, $centralLog->depth);
+        $this->assertNull($centralLog->parent_log_id);
+        $this->assertSame('Sam Support', $centralLog->real_actor_name);
 
         $this->assertSame(0, DB::connection($this->centralConnection())->table('impersonation_logs')->where('tenant_id', 'acme')->where('target_email', 'gina@globex.test')->count());
     }

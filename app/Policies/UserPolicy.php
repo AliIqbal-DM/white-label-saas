@@ -58,25 +58,40 @@ class UserPolicy
 
     /**
      * A tenant admin may impersonate someone they strictly outrank, so an
-     * admin can sign in as a user and never as another admin. The owner
-     * is an admin, so this already refuses them. A user outranks nobody.
-     * The actor cannot impersonate themselves, and a session that is
-     * already impersonating cannot start another one.
+     * admin can sign in as a user and never as another admin or themselves.
+     *
+     * The stack decides whether a second hop is allowed:
+     *
+     * | Stack                                      | Result                                      |
+     * |--------------------------------------------|---------------------------------------------|
+     * | empty                                      | allowed (a normal tenant admin, depth 1)   |
+     * | one central frame whose target is the actor | allowed (central admin acting as the owner) |
+     * | one central frame for someone else        | refused                                     |
+     * | one tenant frame                           | refused (already impersonating a user)     |
+     * | two frames                                 | refused (the depth cap)                    |
+     *
+     * Outranking and "not yourself" still apply on every row. An owner
+     * signed in by central therefore cannot open another admin.
      */
     public function impersonate(User $actor, User $target): bool
     {
-        if (Impersonation::active()) {
+        if ($actor->is($target) || ! $actor->isAdmin() || ! $actor->role->outranks($target->role)) {
             return false;
         }
 
-        if ($actor->is($target)) {
+        $frames = Impersonation::frames();
+
+        if ($frames === []) {
+            return true;
+        }
+
+        if (count($frames) !== 1) {
             return false;
         }
 
-        if (! $actor->isAdmin()) {
-            return false;
-        }
+        $frame = $frames[0];
 
-        return $actor->role->outranks($target->role);
+        return ($frame['context'] ?? null) === 'central'
+            && (string) ($frame['target_user_id'] ?? '') === (string) $actor->getKey();
     }
 }

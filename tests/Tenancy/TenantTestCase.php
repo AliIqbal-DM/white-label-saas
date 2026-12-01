@@ -96,6 +96,27 @@ abstract class TenantTestCase extends TestCase
         return $tenant;
     }
 
+    /**
+     * The first user stands in for the owner ProvisionTenantJob would mark.
+     * A tenant that already has an owner is left alone.
+     */
+    protected function markOwner(Tenant $tenant): int
+    {
+        return (int) $tenant->run(function () {
+            $existing = User::query()->where('is_owner', true)->orderBy('id')->first();
+
+            if ($existing instanceof User) {
+                return $existing->getKey();
+            }
+
+            $admin = User::query()->orderBy('id')->firstOrFail();
+            $admin->is_owner = true;
+            $admin->save();
+
+            return $admin->getKey();
+        });
+    }
+
     protected function createTenantDatabase(Tenant $tenant): void
     {
         $name = $tenant->database()->getName();
