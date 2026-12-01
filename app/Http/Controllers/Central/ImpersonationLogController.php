@@ -30,6 +30,7 @@ class ImpersonationLogController extends Controller
         $search = trim((string) ($request->validated('search') ?? ''));
 
         $logs = ImpersonationLog::query()
+            ->with('parent')
             ->when($tenant !== '', function ($query) use ($tenant) {
                 $query->where('tenant_id', $tenant);
             })
@@ -46,7 +47,7 @@ class ImpersonationLogController extends Controller
                 $like = '%'.$this->escapeLike(mb_strtolower($search)).'%';
 
                 $query->where(function ($query) use ($like) {
-                    foreach (['impersonator_name', 'impersonator_email', 'target_name', 'target_email'] as $column) {
+                    foreach (['impersonator_name', 'impersonator_email', 'real_actor_name', 'real_actor_email', 'target_name', 'target_email'] as $column) {
                         $query->orWhereRaw('lower('.$column.') like ?', [$like]);
                     }
                 });
@@ -122,6 +123,16 @@ class ImpersonationLogController extends Controller
             },
             'tenant_id' => $log->tenant_id,
             'tenant_name' => $log->tenant_name,
+            'real_actor_name' => $log->real_actor_name,
+            'real_actor_email' => $log->real_actor_email,
+            'real_actor_label' => match ($log->real_actor_type) {
+                ImpersonatorType::CentralAdmin => 'Central admin',
+                ImpersonatorType::TenantUser => 'Tenant admin',
+                null => null,
+            },
+            'depth' => (int) ($log->depth ?? 1),
+            'parent_log_id' => $log->parent_log_id,
+            'via' => $this->via($log),
             'context' => $log->context->value,
             'context_label' => match ($log->context) {
                 ImpersonationContext::Central => 'Central',
@@ -136,6 +147,19 @@ class ImpersonationLogController extends Controller
             },
             'ip_address' => $log->ip_address,
         ];
+    }
+
+    private function via(ImpersonationLog $log): ?string
+    {
+        $parent = $log->parent;
+
+        if (! $parent instanceof ImpersonationLog) {
+            return null;
+        }
+
+        $kind = $parent->context === ImpersonationContext::Central ? 'central' : 'admin';
+
+        return '↳ via '.$parent->impersonator_name.' ('.$kind.')';
     }
 
     private function stamp(?CarbonInterface $at): ?string
