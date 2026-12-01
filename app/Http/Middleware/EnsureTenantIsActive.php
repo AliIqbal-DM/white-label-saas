@@ -23,15 +23,6 @@ class EnsureTenantIsActive
         // Re-read the row so a suspension applies on this request.
         $tenant->refresh();
 
-        // The database may not exist yet. This page is rendered from the
-        // central row, before the session starts, and it does not query
-        // the tenant database.
-        if ($tenant->isProvisioning() || $tenant->isFailed()) {
-            return Inertia::render('Tenant/Unavailable')
-                ->toResponse($request)
-                ->setStatusCode(503);
-        }
-
         if ($tenant->isSuspended()) {
             // Shared branding is already registered. The closure runs in
             // toResponse(), after tenancy is initialized and before the session.

@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureTenantIsActive;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\RejectInactiveTenant;
 use App\Http\Middleware\UseTenantGuard;
 use Illuminate\Auth\Middleware\Authorize;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
@@ -55,6 +56,9 @@ return Application::configure(basePath: dirname(__DIR__))
             EncryptCookies::class,
             AddQueuedCookiesToResponse::class,
             PreventAccessFromCentralDomains::class,
+            // Before tenancy starts. A provisioning or failed tenant is
+            // answered from the central row, and its database is not opened.
+            RejectInactiveTenant::class,
             InitializeTenancyByDomain::class,
             // Before the suspension check, which returns a page without
             // calling further middleware, and before the session starts.

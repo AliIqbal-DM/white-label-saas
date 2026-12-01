@@ -15,6 +15,7 @@ use App\Http\Controllers\Tenant\UserImpersonationController;
 use App\Http\Middleware\EnforceImpersonationLimit;
 use App\Http\Middleware\EnsureTenantIsActive;
 use App\Http\Middleware\PreventWhileImpersonating;
+use App\Http\Middleware\RejectInactiveTenant;
 use App\Http\Middleware\UseTenantGuard;
 use Illuminate\Support\Facades\Route;
 use Stancl\Tenancy\Middleware\InitializeTenancyByDomain;
@@ -27,8 +28,11 @@ use Stancl\Tenancy\Middleware\PreventAccessFromCentralDomains;
 
 // Public files. Inside tenancy initialization, but before EnsureTenantIsActive
 // and auth, so a guest and a suspended tenant can still load the logo.
+// RejectInactiveTenant runs first: a provisioning or failed tenant has no
+// database to open, and these routes answer 404 instead of the file.
 // No session: a public cache must not store a Set-Cookie response.
 Route::middleware([
+    RejectInactiveTenant::class,
     InitializeTenancyByDomain::class,
     PreventAccessFromCentralDomains::class,
 ])->group(function () {
@@ -40,6 +44,7 @@ Route::middleware([
 // session started must still be able to end the impersonation.
 Route::middleware([
     'web',
+    RejectInactiveTenant::class,
     InitializeTenancyByDomain::class,
     PreventAccessFromCentralDomains::class,
     UseTenantGuard::class,
@@ -50,6 +55,7 @@ Route::middleware([
 
 Route::middleware([
     'web',
+    RejectInactiveTenant::class,
     InitializeTenancyByDomain::class,
     PreventAccessFromCentralDomains::class,
     // After the tenant is known, and before guest or auth middleware,
