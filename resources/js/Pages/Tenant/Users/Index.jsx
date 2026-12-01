@@ -147,7 +147,10 @@ export default function Index({ users, filters }) {
                                                 {user.email}
                                             </td>
                                             <td className="px-6 py-4">
-                                                <RoleBadge role={user.role} />
+                                                <span className="inline-flex flex-wrap items-center gap-2">
+                                                    <RoleBadge role={user.role} />
+                                                    {user.is_owner && <OwnerBadge />}
+                                                </span>
                                             </td>
                                             <td className="px-6 py-4 text-gray-700">
                                                 {user.created_at}
@@ -250,6 +253,14 @@ export default function Index({ users, filters }) {
                 </form>
             </Modal>
         </TenantLayout>
+    );
+}
+
+function OwnerBadge() {
+    return (
+        <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+            Owner
+        </span>
     );
 }
 

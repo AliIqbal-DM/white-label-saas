@@ -9,6 +9,14 @@ import TenantLayout from '@/Layouts/TenantLayout';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
+function OwnerBadge() {
+    return (
+        <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
+            Owner
+        </span>
+    );
+}
+
 export default function Edit({
     user,
     roles,
@@ -131,28 +139,44 @@ export default function Edit({
                             </div>
                         )}
 
-                        <div>
-                            <InputLabel htmlFor="role" value="Role" />
-                            <select
-                                id="role"
-                                value={profile.data.role}
-                                onChange={(event) =>
-                                    profile.setData('role', event.target.value)
-                                }
-                                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand focus:ring-brand"
-                                required
-                            >
-                                {roles.map((role) => (
-                                    <option key={role.value} value={role.value}>
-                                        {role.label}
-                                    </option>
-                                ))}
-                            </select>
-                            <InputError
-                                message={profile.errors.role}
-                                className="mt-2"
-                            />
-                        </div>
+                        {user.is_owner ? (
+                            <div>
+                                <InputLabel value="Role" />
+                                <div className="mt-2 flex flex-wrap items-center gap-2">
+                                    <span className="text-sm text-gray-900">
+                                        Admin
+                                    </span>
+                                    <OwnerBadge />
+                                </div>
+                                <InputError
+                                    message={profile.errors.role}
+                                    className="mt-2"
+                                />
+                            </div>
+                        ) : (
+                            <div>
+                                <InputLabel htmlFor="role" value="Role" />
+                                <select
+                                    id="role"
+                                    value={profile.data.role}
+                                    onChange={(event) =>
+                                        profile.setData('role', event.target.value)
+                                    }
+                                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-brand focus:ring-brand"
+                                    required
+                                >
+                                    {roles.map((role) => (
+                                        <option key={role.value} value={role.value}>
+                                            {role.label}
+                                        </option>
+                                    ))}
+                                </select>
+                                <InputError
+                                    message={profile.errors.role}
+                                    className="mt-2"
+                                />
+                            </div>
+                        )}
 
                         <div className="flex items-center gap-4">
                             <PrimaryButton brand disabled={profile.processing}>

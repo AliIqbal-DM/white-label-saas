@@ -99,6 +99,7 @@ class UserController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'role' => $user->role->value,
+                'is_owner' => $user->isOwner(),
             ],
             'roles' => $this->roles(),
             'ownAccount' => $actor->is($user),
@@ -163,7 +164,7 @@ class UserController extends Controller
     }
 
     /**
-     * @return array{id: int, name: string, email: string, role: string, created_at: string|null, canDelete: bool, canImpersonate: bool}
+     * @return array{id: int, name: string, email: string, role: string, is_owner: bool, created_at: string|null, canDelete: bool, canImpersonate: bool}
      */
     private function summarize(User $user, User $actor): array
     {
@@ -172,6 +173,7 @@ class UserController extends Controller
             'name' => $user->name,
             'email' => $user->email,
             'role' => $user->role->value,
+            'is_owner' => $user->isOwner(),
             'created_at' => $user->created_at?->format('M j, Y'),
             'canDelete' => $actor->can('delete', $user),
             // The same ability the impersonate route checks. The page hides

@@ -5,6 +5,7 @@ namespace App\Actions\Users;
 use App\Exceptions\ContactReassignmentException;
 use App\Models\Contact;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 
 class DeleteUser
 {
@@ -18,6 +19,10 @@ class DeleteUser
     public function __invoke(User $user, User $actingAdmin): void
     {
         $this->withLockedAdmins($user, function (User $locked, int $adminCount) use ($actingAdmin) {
+            if ($locked->isOwner()) {
+                throw new AuthorizationException("The owner can't be deleted.");
+            }
+
             $this->guardLastAdmin($locked, $adminCount, true);
             $this->reassignContacts($locked, $actingAdmin);
 
