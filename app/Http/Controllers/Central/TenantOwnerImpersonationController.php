@@ -12,13 +12,13 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
-class TenantUserImpersonationController extends Controller
+class TenantOwnerImpersonationController extends Controller
 {
     /**
      * Inertia::location sends the browser to the tenant host. A normal
      * Inertia visit would try to stay on the central domain.
      */
-    public function store(Request $request, Tenant $tenant, string $user, StartCentralImpersonation $start): Response|RedirectResponse
+    public function store(Request $request, Tenant $tenant, StartCentralImpersonation $start): Response|RedirectResponse
     {
         $admin = $request->user('central');
 
@@ -27,7 +27,7 @@ class TenantUserImpersonationController extends Controller
         }
 
         try {
-            $url = $start($admin, $tenant, $user);
+            $url = $start($admin, $tenant);
         } catch (ImpersonationException $exception) {
             return back()->with('error', $exception->getMessage());
         }

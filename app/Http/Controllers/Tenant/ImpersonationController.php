@@ -7,6 +7,7 @@ use App\Enums\ImpersonationEndReason;
 use App\Events\ImpersonationStarted;
 use App\Http\Controllers\Controller;
 use App\Models\CentralAdmin;
+use App\Models\User;
 use App\Support\Impersonation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,13 +19,19 @@ use Throwable;
 class ImpersonationController extends Controller
 {
     /**
-     * Redeem a token. The package deletes the row inside makeResponse, so
-     * the impersonator is read first. A session that is already
-     * impersonating returns before that, and the token stays unused.
+     * Redeem a token for the tenant owner. The package deletes the row
+     * inside makeResponse, so the impersonator is read first. A session
+     * that is already impersonating returns before that, and the token
+     * stays unused.
+     *
+     * A token whose user is not this tenant's owner is deleted and refused.
+     * That includes a token written by hand for someone else. A token for
+     * another tenant is refused without deleting it: makeResponse does the
+     * same, and deleting it would let one tenant burn the other's link.
      *
      * v3 makeResponse checks the tenant id and the 60 second ttl, logs in
      * the token's guard, deletes the row, and redirects. It stores nothing
-     * about the impersonation. The session array below is ours.
+     * about the impersonation. The stack frame below is ours.
      */
     public function redeem(Request $request, string $token): Response
     {
@@ -38,10 +45,21 @@ class ImpersonationController extends Controller
             abort(404);
         }
 
+        if ((string) $impersonationToken->tenant_id !== (string) tenant()->getTenantKey()) {
+            abort(403);
+        }
+
+        $targetUserId = (string) $impersonationToken->user_id;
+        $owner = User::query()->whereKey($targetUserId)->first();
+
+        if (! $owner instanceof User || ! $owner->isOwner()) {
+            $impersonationToken->delete();
+            abort(403);
+        }
+
         $impersonatorId = $impersonationToken->impersonator_id;
         $impersonatorType = (string) $impersonationToken->impersonator_type;
-        $targetUserId = (string) $impersonationToken->user_id;
-        // Name and email are snapshotted onto the session before the audit
+        // Name and email are snapshotted onto the frame before the audit
         // listener runs. The listener reads them from there, not from a
         // second lookup, so the row matches what this request decided.
         $impersonator = CentralAdmin::query()->find($impersonatorId);
@@ -50,12 +68,15 @@ class ImpersonationController extends Controller
 
         $startedAt = now()->toIso8601String();
 
-        Impersonation::remember([
+        // makeResponse already switched the session id. Push writes the
+        // central frame onto that new session.
+        Impersonation::push([
             'impersonator_type' => $impersonatorType,
             'impersonator_id' => $impersonatorId === null ? null : (int) $impersonatorId,
             'impersonator_name' => $impersonator?->name,
             'impersonator_email' => $impersonator?->email,
             'target_user_id' => $targetUserId,
+            'target_name' => $owner->name,
             'context' => 'central',
             'started_at' => $startedAt,
         ]);
@@ -76,7 +97,7 @@ class ImpersonationController extends Controller
             // The token is already spent and the tenant user is already signed
             // in, so continuing would let someone act as that user with no record.
             Auth::guard('tenant')->logout();
-            Impersonation::forget();
+            Impersonation::clear();
 
             return redirect()
                 ->route('tenant.login')

@@ -84,6 +84,7 @@ class TenantController extends Controller
             'auditUrl' => $admin->can('viewAny', ImpersonationLog::class)
                 ? route('central.impersonations.index', ['tenant' => $tenant->id])
                 : null,
+            'owner' => $this->owner($tenant),
             'users' => $this->users($tenant, $search),
             'userSearch' => $search,
             'dnsTarget' => (string) config('tenancy.dns_target'),
@@ -207,9 +208,36 @@ class TenantController extends Controller
     }
 
     /**
-     * Users for the impersonation picker. Explicit columns only: the
-     * password hash must not leave this tenant's database. At most 25,
-     * admins first, then by name. `search` matches name or email.
+     * The account a central admin can open. Null until the tenant database
+     * exists, and null when that database has no owner.
+     *
+     * @return array{id: int, name: string, email: string}|null
+     */
+    private function owner(Tenant $tenant): ?array
+    {
+        if (! $this->opensTenantDatabase($tenant)) {
+            return null;
+        }
+
+        return $tenant->run(function () {
+            $owner = User::query()->where('is_owner', true)->first(['id', 'name', 'email']);
+
+            if (! $owner instanceof User) {
+                return null;
+            }
+
+            return [
+                'id' => $owner->id,
+                'name' => $owner->name,
+                'email' => $owner->email,
+            ];
+        });
+    }
+
+    /**
+     * Read-only. Explicit columns only: the password hash must not leave
+     * this tenant's database. At most 25, admins first, then by name.
+     * `search` matches name or email.
      *
      * @return list<array{id: int, name: string, email: string, role: string}>
      */
