@@ -65,8 +65,10 @@ class HandleInertiaRequests extends Middleware
 
     /**
      * Null when nobody is impersonating. chain is oldest first: the person
-     * who started the hop, then each target. stopLabel names the hop that
-     * Stop will leave.
+     * who started the hop, then each target. Every name has a kind:
+     * central, owner, admin, or user. The owner is the tenant user with
+     * is_owner. Frames store names, not that flag, so it is read here.
+     * stopLabel names the hop that Stop will leave.
      *
      * @return array{chain: list<array{name: string, kind: string}>, canStop: bool, stopLabel: string}|null
      */
@@ -80,6 +82,7 @@ class HandleInertiaRequests extends Middleware
         $user = $request->user('tenant');
         $role = $user?->role;
         $roleValue = $role instanceof \BackedEnum ? $role->value : $role;
+        $ownerId = User::query()->where('is_owner', true)->value('id');
         $chain = [];
 
         foreach ($frames as $index => $frame) {
@@ -88,20 +91,20 @@ class HandleInertiaRequests extends Middleware
 
                 $chain[] = [
                     'name' => (string) ($frame['impersonator_name'] ?? ''),
-                    'kind' => $context === 'central' ? 'central' : 'admin',
+                    'kind' => $context === 'central'
+                        ? 'central'
+                        : $this->impersonationKind($frame['impersonator_id'] ?? null, $ownerId, false, $roleValue),
                 ];
-            }
-
-            $isTop = $index === array_key_last($frames);
-            $targetKind = 'admin';
-
-            if ($isTop && $roleValue === 'user') {
-                $targetKind = 'user';
             }
 
             $chain[] = [
                 'name' => (string) ($frame['target_name'] ?? ''),
-                'kind' => $targetKind,
+                'kind' => $this->impersonationKind(
+                    $frame['target_user_id'] ?? null,
+                    $ownerId,
+                    $index === array_key_last($frames),
+                    $roleValue,
+                ),
             ];
         }
 
@@ -116,6 +119,24 @@ class HandleInertiaRequests extends Middleware
                 ? 'Back to '.$impersonator
                 : 'Back to central admin',
         ];
+    }
+
+    /**
+     * The signed-in user is the top target, so their role distinguishes a
+     * user from an admin. Anyone else in the chain is an admin, and the
+     * owner id picks out the owner among them.
+     */
+    private function impersonationKind(mixed $userId, mixed $ownerId, bool $isSignedInUser, mixed $roleValue): string
+    {
+        if ($ownerId !== null && (string) $userId === (string) $ownerId) {
+            return 'owner';
+        }
+
+        if ($isSignedInUser && $roleValue === 'user') {
+            return 'user';
+        }
+
+        return 'admin';
     }
 
     /**

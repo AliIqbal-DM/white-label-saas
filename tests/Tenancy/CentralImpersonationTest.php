@@ -741,7 +741,7 @@ class CentralImpersonationTest extends TenantTestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('impersonation.chain', [
                     ['name' => 'Sam Support', 'kind' => 'central'],
-                    ['name' => 'Ada Lovelace', 'kind' => 'admin'],
+                    ['name' => 'Ada Lovelace', 'kind' => 'owner'],
                 ])
                 ->where('impersonation.canStop', true)
                 ->where('impersonation.stopLabel', 'Back to central admin'));
@@ -772,7 +772,7 @@ class CentralImpersonationTest extends TenantTestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Tenant/Users/Edit')
                 ->where('impersonation.chain.1.name', 'Ada')
-                ->where('impersonation.chain.1.kind', 'admin'));
+                ->where('impersonation.chain.1.kind', 'owner'));
     }
 
     public function test_support_can_impersonate_an_active_tenant_from_its_page(): void
@@ -866,7 +866,7 @@ class CentralImpersonationTest extends TenantTestCase
                 ->where('auth.user.email', 'ada@acme.test')
                 ->where('impersonation.chain', [
                     ['name' => 'Sam Support', 'kind' => 'central'],
-                    ['name' => 'Ada Lovelace', 'kind' => 'admin'],
+                    ['name' => 'Ada Lovelace', 'kind' => 'owner'],
                 ])
                 ->where('impersonation.canStop', true)
                 ->where('impersonation.stopLabel', 'Back to central admin'));

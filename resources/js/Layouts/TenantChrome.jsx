@@ -158,6 +158,13 @@ export function TenantGuestLayout({ children }) {
     );
 }
 
+const chainLabels = {
+    central: ' (central)',
+    owner: ' (owner)',
+    admin: ' (admin)',
+    user: ' (user)',
+};
+
 export function ImpersonationBanner({ impersonation }) {
     const chain = impersonation.chain ?? [];
 
@@ -170,8 +177,7 @@ export function ImpersonationBanner({ impersonation }) {
                         <span key={`${link.kind}-${index}`} className="break-words">
                             {index > 0 && <span aria-hidden="true"> → </span>}
                             {link.name}
-                            {link.kind === 'central' && ' (central)'}
-                            {link.kind === 'user' && ' (user)'}
+                            {chainLabels[link.kind] ?? ''}
                         </span>
                     ))}
                 </p>

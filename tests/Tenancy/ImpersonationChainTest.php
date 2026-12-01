@@ -179,7 +179,7 @@ class ImpersonationChainTest extends TenantTestCase
                 ->where('auth.user.email', 'owner@acme.test')
                 ->where('impersonation.chain', [
                     ['name' => 'Sami', 'kind' => 'central'],
-                    ['name' => 'Acme Admin', 'kind' => 'admin'],
+                    ['name' => 'Acme Admin', 'kind' => 'owner'],
                 ])
                 ->where('impersonation.canStop', true)
                 ->where('impersonation.stopLabel', 'Back to central admin'));
@@ -311,10 +311,18 @@ class ImpersonationChainTest extends TenantTestCase
             'name' => 'Acme Admin',
             'email' => 'owner@acme.test',
         ]);
+        $this->markOwner($tenant);
+        $tenant->run(function () {
+            User::factory()->admin()->create([
+                'name' => 'Cam Admin',
+                'email' => 'cam@acme.test',
+            ]);
+        });
         $janeId = $this->member($tenant);
+        $this->discardSession();
 
         $login = $this->post('http://acme.platform.test/login', [
-            'email' => 'owner@acme.test',
+            'email' => 'cam@acme.test',
             'password' => 'password',
         ]);
 
@@ -327,11 +335,11 @@ class ImpersonationChainTest extends TenantTestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('impersonation.chain', [
-                    ['name' => 'Acme Admin', 'kind' => 'admin'],
+                    ['name' => 'Cam Admin', 'kind' => 'admin'],
                     ['name' => 'Jane', 'kind' => 'user'],
                 ])
                 ->where('impersonation.canStop', true)
-                ->where('impersonation.stopLabel', 'Back to Acme Admin'));
+                ->where('impersonation.stopLabel', 'Back to Cam Admin'));
     }
 
     /**
@@ -370,7 +378,7 @@ class ImpersonationChainTest extends TenantTestCase
                 ->where('auth.user.email', 'owner@acme.test')
                 ->where('impersonation.chain', [
                     ['name' => 'Sami', 'kind' => 'central'],
-                    ['name' => 'Acme Admin', 'kind' => 'admin'],
+                    ['name' => 'Acme Admin', 'kind' => 'owner'],
                 ])
                 ->where('impersonation.canStop', true)
                 ->where('impersonation.stopLabel', 'Back to central admin'));
@@ -398,7 +406,7 @@ class ImpersonationChainTest extends TenantTestCase
                 ->where('auth.user.email', 'jane@acme.test')
                 ->where('impersonation.chain', [
                     ['name' => 'Sami', 'kind' => 'central'],
-                    ['name' => 'Acme Admin', 'kind' => 'admin'],
+                    ['name' => 'Acme Admin', 'kind' => 'owner'],
                     ['name' => 'Jane', 'kind' => 'user'],
                 ])
                 ->where('impersonation.canStop', true)
