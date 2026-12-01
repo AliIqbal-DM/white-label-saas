@@ -9,7 +9,14 @@ class TenantSchemaTest extends TenantTestCase
 {
     public function test_lifecycle_columns_keep_the_domain_constraints(): void
     {
-        $this->assertTrue(Schema::hasColumns('tenants', ['name', 'status', 'suspended_at']));
+        $this->assertTrue(Schema::hasColumns('tenants', [
+            'name',
+            'status',
+            'suspended_at',
+            'provisioning_step',
+            'provisioning_error',
+            'provisioned_at',
+        ]));
         $this->assertTrue(Schema::hasColumn('domains', 'is_primary'));
 
         $index = collect(DB::select('show index from domains'))->first(function ($row) {
