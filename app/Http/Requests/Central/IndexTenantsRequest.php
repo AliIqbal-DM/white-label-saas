@@ -20,7 +20,7 @@ class IndexTenantsRequest extends FormRequest
     {
         return [
             'search' => ['nullable', 'string', 'max:255'],
-            'status' => ['nullable', 'string', Rule::in(['all', 'active', 'suspended'])],
+            'status' => ['nullable', 'string', Rule::in(['all', 'active', 'suspended', 'provisioning', 'failed'])],
         ];
     }
 }

@@ -9,7 +9,7 @@ import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
 import CentralLayout from '@/Layouts/CentralLayout';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 export default function Show({
     tenant,
@@ -32,6 +32,21 @@ export default function Show({
     const deleteForm = useForm({
         name: '',
     });
+    const retryForm = useForm({});
+    const domainsEditable = abilities.manageDomains && tenant.status === 'active';
+    const usersReady = tenant.status === 'active' || tenant.status === 'suspended';
+
+    useEffect(() => {
+        if (tenant.status !== 'provisioning') {
+            return undefined;
+        }
+
+        const timer = window.setInterval(() => {
+            router.reload({ only: ['tenant'] });
+        }, 3000);
+
+        return () => window.clearInterval(timer);
+    }, [tenant.status]);
     const domainForm = useForm({
         domain: '',
         is_primary: false,
@@ -79,6 +94,12 @@ export default function Show({
     };
 
     const canLogInAs = abilities.impersonate && tenant.status === 'active';
+
+    const retryProvisioning = (event) => {
+        event.preventDefault();
+
+        retryForm.post(route('central.tenants.provisioning.retry', tenant.id));
+    };
 
     return (
         <CentralLayout
@@ -161,6 +182,39 @@ export default function Show({
 
             <div className="py-12">
                 <div className="mx-auto max-w-7xl space-y-6 sm:px-6 lg:px-8">
+                    {tenant.status === 'failed' && (
+                        <section
+                            role="alert"
+                            className="overflow-hidden border border-red-200 bg-white shadow-sm sm:rounded-lg"
+                        >
+                            <div className="border-b border-red-100 bg-red-50 px-6 py-4">
+                                <h3 className="text-base font-semibold text-red-900">
+                                    Setup failed
+                                </h3>
+                                <p className="mt-1 text-sm text-red-800">
+                                    {stepLabel(tenant.provisioning_step)}
+                                </p>
+                            </div>
+                            <div className="px-6 py-4">
+                                <p className="text-sm text-gray-800">
+                                    {tenant.provisioning_error}
+                                </p>
+                                {abilities.retryProvisioning && (
+                                    <form
+                                        onSubmit={retryProvisioning}
+                                        className="mt-4"
+                                    >
+                                        <PrimaryButton
+                                            disabled={retryForm.processing}
+                                        >
+                                            Retry
+                                        </PrimaryButton>
+                                    </form>
+                                )}
+                            </div>
+                        </section>
+                    )}
+
                     <nav className="flex gap-6 border-b border-gray-200">
                         <span className="border-b-2 border-indigo-500 px-1 pb-3 text-sm font-medium text-gray-900">
                             Overview
@@ -184,7 +238,10 @@ export default function Show({
                                     Status
                                 </dt>
                                 <dd className="sm:col-span-2">
-                                    <StatusBadge status={tenant.status} />
+                                    <StatusBadge
+                                        status={tenant.status}
+                                        step={tenant.provisioning_step}
+                                    />
                                 </dd>
                             </div>
                             <Detail label="Created" value={tenant.created_at} />
@@ -207,7 +264,7 @@ export default function Show({
                             </div>
                         )}
 
-                        {abilities.manageDomains && (
+                        {domainsEditable && (
                             <form
                                 onSubmit={addDomain}
                                 className="space-y-4 border-b border-gray-200 px-6 py-4"
@@ -262,7 +319,7 @@ export default function Show({
                                     <th className="px-6 py-3 font-medium">
                                         Primary
                                     </th>
-                                    {abilities.manageDomains && (
+                                    {domainsEditable && (
                                         <th className="px-6 py-3 font-medium">
                                             Actions
                                         </th>
@@ -294,7 +351,7 @@ export default function Show({
                                         <td className="px-6 py-4 text-gray-700">
                                             {domain.is_primary ? 'Yes' : 'No'}
                                         </td>
-                                        {abilities.manageDomains && (
+                                        {domainsEditable && (
                                             <td className="space-x-3 px-6 py-4">
                                                 {!domain.is_primary && (
                                                     <button
@@ -354,6 +411,20 @@ export default function Show({
                             </h3>
                         </div>
 
+                        {abilities.impersonate && tenant.status === 'suspended' && (
+                            <p className="px-6 py-4 text-sm text-gray-600">
+                                Reactivate this tenant to log in as a user.
+                            </p>
+                        )}
+
+                        {!usersReady && (
+                            <p className="px-6 py-4 text-sm text-gray-600">
+                                Users appear here once setup finishes.
+                            </p>
+                        )}
+
+                        {usersReady && (
+                        <>
                         <form
                             onSubmit={searchUsers}
                             className="flex items-end gap-3 border-b border-gray-200 px-6 py-4"
@@ -379,12 +450,6 @@ export default function Show({
                                 Search
                             </PrimaryButton>
                         </form>
-
-                        {abilities.impersonate && tenant.status !== 'active' && (
-                            <p className="px-6 py-4 text-sm text-gray-600">
-                                Reactivate this tenant to log in as a user.
-                            </p>
-                        )}
 
                         <table className="min-w-full divide-y divide-gray-200 text-sm">
                             <thead className="bg-gray-50 text-left text-xs uppercase tracking-wider text-gray-500">
@@ -447,6 +512,8 @@ export default function Show({
                                 )}
                             </tbody>
                         </table>
+                        </>
+                        )}
                     </section>
 
                     <Link
@@ -570,19 +637,52 @@ function UserRoleBadge({ role }) {
     );
 }
 
-function StatusBadge({ status }) {
-    const suspended = status === 'suspended';
+const stepLabels = {
+    database: 'Creating the database',
+    migrations: 'Running migrations',
+    admin: 'Creating the admin',
+    branding: 'Applying branding',
+};
+
+function stepLabel(step) {
+    if (!step) {
+        return 'Waiting to start';
+    }
+
+    return stepLabels[step] ?? step;
+}
+
+function StatusBadge({ status, step }) {
+    if (status === 'provisioning') {
+        return (
+            <span role="status" className="inline-flex items-center gap-2">
+                <span className="inline-flex rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-900">
+                    Setting up…
+                </span>
+                <span className="text-sm text-gray-600">{stepLabel(step)}</span>
+            </span>
+        );
+    }
+
+    const styles = {
+        active: 'bg-green-100 text-green-800',
+        suspended: 'bg-amber-100 text-amber-800',
+        failed: 'bg-red-100 text-red-800',
+    };
+    const labels = {
+        active: 'Active',
+        suspended: 'Suspended',
+        failed: 'Failed',
+    };
 
     return (
         <span
             className={
                 'inline-flex rounded-full px-2 py-0.5 text-xs font-medium ' +
-                (suspended
-                    ? 'bg-amber-100 text-amber-800'
-                    : 'bg-green-100 text-green-800')
+                (styles[status] ?? 'bg-gray-100 text-gray-700')
             }
         >
-            {suspended ? 'Suspended' : 'Active'}
+            {labels[status] ?? status}
         </span>
     );
 }

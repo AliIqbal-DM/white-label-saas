@@ -71,6 +71,8 @@ export default function Index({ tenants, filters, abilities }) {
                             <option value="all">All</option>
                             <option value="active">Active</option>
                             <option value="suspended">Suspended</option>
+                            <option value="provisioning">Provisioning</option>
+                            <option value="failed">Failed</option>
                         </select>
 
                         <button
@@ -158,7 +160,7 @@ export default function Index({ tenants, filters, abilities }) {
                                                 )}
                                             </td>
                                             <td className="px-6 py-4 text-gray-700">
-                                                {tenant.users_count}
+                                                {tenant.users_count ?? '—'}
                                             </td>
                                             <td className="px-6 py-4 text-gray-700">
                                                 {tenant.created_at}
@@ -199,19 +201,29 @@ export default function Index({ tenants, filters, abilities }) {
     );
 }
 
-function StatusBadge({ status }) {
-    const suspended = status === 'suspended';
+const statusStyles = {
+    active: 'bg-green-100 text-green-800',
+    suspended: 'bg-amber-100 text-amber-800',
+    provisioning: 'bg-sky-100 text-sky-900',
+    failed: 'bg-red-100 text-red-800',
+};
 
+const statusLabels = {
+    active: 'Active',
+    suspended: 'Suspended',
+    provisioning: 'Provisioning',
+    failed: 'Failed',
+};
+
+function StatusBadge({ status }) {
     return (
         <span
             className={
                 'inline-flex rounded-full px-2 py-0.5 text-xs font-medium ' +
-                (suspended
-                    ? 'bg-amber-100 text-amber-800'
-                    : 'bg-green-100 text-green-800')
+                (statusStyles[status] ?? 'bg-gray-100 text-gray-700')
             }
         >
-            {suspended ? 'Suspended' : 'Active'}
+            {statusLabels[status] ?? status}
         </span>
     );
 }
