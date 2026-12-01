@@ -12,10 +12,8 @@ use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Stop and Log out share this while an impersonation is active.
- * A central impersonation returns to the central tenant page.
- * A tenant impersonation returns to the saved users page, or signs out
- * when the original admin can no longer be restored.
+ * Stop ends the top hop and leaves whatever is underneath.
+ * Log out and expiry end every hop, newest first, then leave the tenant.
  */
 class EndImpersonation
 {
@@ -23,68 +21,117 @@ class EndImpersonation
 
     public function __invoke(ImpersonationEndReason $reason): Response
     {
-        $current = Impersonation::current() ?? [];
-        $endedAt = now()->toIso8601String();
-        $context = (string) ($current['context'] ?? ImpersonationContext::Central->value);
+        if (! Impersonation::active()) {
+            return redirect('/');
+        }
 
-        // The end listener reads the audit id from the session record.
-        // Forget runs after the event so that id is still there.
-        event(new ImpersonationEnded(
-            tenantId: (string) tenant()->getTenantKey(),
-            targetUserId: (string) ($current['target_user_id'] ?? ''),
-            impersonatorType: (string) ($current['impersonator_type'] ?? ''),
-            impersonatorId: (int) ($current['impersonator_id'] ?? 0),
-            context: $context,
-            startedAt: (string) ($current['started_at'] ?? $endedAt),
-            endedAt: $endedAt,
-            reason: $reason,
-        ));
+        if ($reason === ImpersonationEndReason::Stopped) {
+            return $this->stopOne();
+        }
+
+        return $this->endChain($reason);
+    }
+
+    private function stopOne(): Response
+    {
+        $frame = Impersonation::top() ?? [];
+        $endedAt = now()->toIso8601String();
+        $context = (string) ($frame['context'] ?? ImpersonationContext::Central->value);
+
+        // The end listener reads the audit id from the top frame.
+        // Pop runs after the event so that id is still there.
+        $this->fireEnded($frame, $endedAt, ImpersonationEndReason::Stopped);
+
+        // Pop before loginUsingId. The ended frame must not be copied
+        // onto the new session id. A frame underneath is, and the banner
+        // keeps showing it.
+        Impersonation::pop();
 
         if ($context === ImpersonationContext::Tenant->value) {
-            return $this->endTenant($current, $reason);
+            if ($this->restoreAdmin($frame)) {
+                return redirect()->to($this->returnUrl($frame));
+            }
+
+            $this->endRemaining(ImpersonationEndReason::Stopped);
+
+            return $this->signOut(self::UNAVAILABLE_ADMIN);
         }
 
         // v3.10 UserImpersonation has no stopImpersonating(). On 4.x that
         // method logs out the guard stored in the session. This flow always
         // logged in the tenant guard, so that is the guard logged out.
         Auth::guard('tenant')->logout();
-        Impersonation::forget();
+        Impersonation::clear();
 
         // The browser is on the tenant host. A normal redirect is followed
         // inside Inertia's request and never reaches the central domain.
         // Inertia::location sends the browser there as a full page visit.
-        // A non-Inertia post still receives a redirect to the same URL.
-        return Inertia::location(central_url('/tenants/'.tenant()->getTenantKey()));
+        return Inertia::location($this->centralReturn());
     }
 
-    /**
-     * @param  array<string, mixed>  $current
-     */
-    private function endTenant(array $current, ImpersonationEndReason $reason): Response
+    private function endChain(ImpersonationEndReason $reason): Response
     {
-        // Drop the record before switching users, or loginUsingId copies it
-        // onto the new session id and the admin is still impersonating.
-        Impersonation::forget();
+        $root = Impersonation::root() ?? [];
+
+        $this->endRemaining($reason);
 
         if ($reason === ImpersonationEndReason::LoggedOut) {
             return $this->signOut();
         }
 
-        if ($this->restoreAdmin($current)) {
-            $returnUrl = $current['return_url'] ?? route('tenant.admin.users.index');
+        // Expiry keeps the destination a single hop already used.
+        // A chain that started in the tenant restores that admin.
+        // A chain that started from central returns to the tenant page.
+        $context = (string) ($root['context'] ?? ImpersonationContext::Central->value);
 
-            return redirect()->to(is_string($returnUrl) && $returnUrl !== '' ? $returnUrl : route('tenant.admin.users.index'));
+        if ($context === ImpersonationContext::Tenant->value) {
+            if ($this->restoreAdmin($root)) {
+                return redirect()->to($this->returnUrl($root));
+            }
+
+            return $this->signOut(self::UNAVAILABLE_ADMIN);
         }
 
-        return $this->signOut(self::UNAVAILABLE_ADMIN);
+        Auth::guard('tenant')->logout();
+
+        return Inertia::location($this->centralReturn());
+    }
+
+    private function endRemaining(ImpersonationEndReason $reason): void
+    {
+        $endedAt = now()->toIso8601String();
+
+        while (($frame = Impersonation::top()) !== null) {
+            $this->fireEnded($frame, $endedAt, $reason);
+            Impersonation::pop();
+        }
+
+        Impersonation::clear();
     }
 
     /**
-     * @param  array<string, mixed>  $current
+     * @param  array<string, mixed>  $frame
      */
-    private function restoreAdmin(array $current): bool
+    private function fireEnded(array $frame, string $endedAt, ImpersonationEndReason $reason): void
     {
-        $id = $current['impersonator_id'] ?? null;
+        event(new ImpersonationEnded(
+            tenantId: (string) tenant()->getTenantKey(),
+            targetUserId: (string) ($frame['target_user_id'] ?? ''),
+            impersonatorType: (string) ($frame['impersonator_type'] ?? ''),
+            impersonatorId: (int) ($frame['impersonator_id'] ?? 0),
+            context: (string) ($frame['context'] ?? ImpersonationContext::Central->value),
+            startedAt: (string) ($frame['started_at'] ?? $endedAt),
+            endedAt: $endedAt,
+            reason: $reason,
+        ));
+    }
+
+    /**
+     * @param  array<string, mixed>  $frame
+     */
+    private function restoreAdmin(array $frame): bool
+    {
+        $id = $frame['impersonator_id'] ?? null;
 
         if (! is_int($id) && ! (is_string($id) && ctype_digit($id))) {
             return false;
@@ -97,8 +144,28 @@ class EndImpersonation
         }
 
         // loginUsingId regenerates the session id, so the impersonated
-        // user's session is not reused.
+        // user's session is not reused. The stack already has this frame
+        // removed, and anything underneath travels with the new id.
         return Auth::guard('tenant')->loginUsingId($admin->getKey()) !== false;
+    }
+
+    /**
+     * @param  array<string, mixed>  $frame
+     */
+    private function returnUrl(array $frame): string
+    {
+        $returnUrl = $frame['return_url'] ?? null;
+
+        if (is_string($returnUrl) && $returnUrl !== '') {
+            return $returnUrl;
+        }
+
+        return route('tenant.admin.users.index');
+    }
+
+    private function centralReturn(): string
+    {
+        return central_url('/tenants/'.tenant()->getTenantKey());
     }
 
     private function signOut(?string $message = null): Response
