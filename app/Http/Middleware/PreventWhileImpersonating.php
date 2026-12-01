@@ -25,11 +25,19 @@ class PreventWhileImpersonating
             return $next($request);
         }
 
-        if ($request->routeIs('tenant.account.password.update', 'tenant.users.password')) {
+        if ($request->routeIs(
+            'tenant.admin.account.password.update',
+            'tenant.app.account.password.update',
+            'tenant.admin.users.password',
+        )) {
             return $this->deny('You cannot change a password while impersonating.');
         }
 
-        if ($request->routeIs('tenant.account.profile.update', 'tenant.users.update') && $this->emailIsChanging($request)) {
+        if ($request->routeIs(
+            'tenant.admin.account.profile.update',
+            'tenant.app.account.profile.update',
+            'tenant.admin.users.update',
+        ) && $this->emailIsChanging($request)) {
             return $this->deny('You cannot change an email address while impersonating.');
         }
 
@@ -60,7 +68,7 @@ class PreventWhileImpersonating
 
     private function currentEmail(Request $request): ?string
     {
-        if ($request->routeIs('tenant.account.profile.update')) {
+        if ($request->routeIs('tenant.admin.account.profile.update', 'tenant.app.account.profile.update')) {
             $email = $request->user('tenant')?->email;
 
             return is_string($email) ? User::normalizeEmail($email) : null;

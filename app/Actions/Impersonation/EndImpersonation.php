@@ -71,9 +71,9 @@ class EndImpersonation
         }
 
         if ($this->restoreAdmin($current)) {
-            $returnUrl = $current['return_url'] ?? route('tenant.users.index');
+            $returnUrl = $current['return_url'] ?? route('tenant.admin.users.index');
 
-            return redirect()->to(is_string($returnUrl) && $returnUrl !== '' ? $returnUrl : route('tenant.users.index'));
+            return redirect()->to(is_string($returnUrl) && $returnUrl !== '' ? $returnUrl : route('tenant.admin.users.index'));
         }
 
         return $this->signOut(self::UNAVAILABLE_ADMIN);

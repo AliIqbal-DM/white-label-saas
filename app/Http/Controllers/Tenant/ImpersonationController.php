@@ -96,7 +96,7 @@ class ImpersonationController extends Controller
     public function stop(EndImpersonation $end): Response
     {
         if (! Impersonation::active()) {
-            return redirect()->route('tenant.dashboard');
+            return redirect('/');
         }
 
         return $end(ImpersonationEndReason::Stopped);

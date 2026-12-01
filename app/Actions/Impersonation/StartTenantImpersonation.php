@@ -32,7 +32,7 @@ class StartTenantImpersonation
             'impersonator_email' => $admin->email,
             'target_user_id' => (string) $target->getKey(),
             'context' => ImpersonationContext::Tenant->value,
-            'return_url' => route('tenant.users.index'),
+            'return_url' => route('tenant.admin.users.index'),
             'started_at' => $startedAt,
         ]);
 
@@ -66,6 +66,6 @@ class StartTenantImpersonation
                 ->with('error', 'The impersonation could not be recorded, so it was cancelled.');
         }
 
-        return redirect()->route('tenant.dashboard');
+        return redirect()->route('tenant.app.dashboard');
     }
 }
