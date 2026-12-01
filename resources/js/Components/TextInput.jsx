@@ -21,10 +21,10 @@ export default forwardRef(function TextInput(
             {...props}
             type={type}
             className={
-                'rounded-md border-gray-300 shadow-sm ' +
+                'min-h-11 rounded-md border-border bg-surface text-text shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-0 ' +
                 (brand
-                    ? 'focus:border-brand focus:ring-brand '
-                    : 'focus:border-indigo-500 focus:ring-indigo-500 ') +
+                    ? 'focus:border-brand focus-visible:ring-brand '
+                    : 'focus:border-focus focus-visible:ring-focus ') +
                 className
             }
             ref={localRef}

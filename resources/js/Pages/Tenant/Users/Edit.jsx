@@ -1,21 +1,14 @@
+import ConfirmDialog from '@/Components/ConfirmDialog';
 import DangerButton from '@/Components/DangerButton';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
-import Modal from '@/Components/Modal';
+import PageHeader from '@/Components/PageHeader';
 import PrimaryButton from '@/Components/PrimaryButton';
-import SecondaryButton from '@/Components/SecondaryButton';
+import StatusBadge from '@/Components/StatusBadge';
 import TextInput from '@/Components/TextInput';
 import AdminLayout from '@/Layouts/AdminLayout';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
-
-function OwnerBadge() {
-    return (
-        <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
-            Owner
-        </span>
-    );
-}
 
 export default function Edit({
     user,
@@ -57,15 +50,11 @@ export default function Edit({
         });
     };
 
-    const destroy = (event) => {
-        event.preventDefault();
-
+    const destroy = () => {
         remove.delete(route('tenant.admin.users.destroy', user.id));
     };
 
-    const confirmLoginAs = (event) => {
-        event.preventDefault();
-
+    const confirmLoginAs = () => {
         impersonate.post(route('tenant.admin.users.impersonate', user.id));
     };
 
@@ -73,22 +62,19 @@ export default function Edit({
         <AdminLayout>
             <Head title={`Edit ${user.name}`} />
 
-            <div className="py-8">
-                <div className="mx-auto max-w-3xl space-y-6 sm:px-6 lg:px-8">
+            <div className="ui-page max-w-3xl">
                     <form
                         onSubmit={saveProfile}
                         className="space-y-6 bg-white p-6 shadow-sm sm:rounded-lg"
                     >
                         <div className="flex items-center justify-between gap-4">
-                            <h1 className="text-xl font-semibold text-gray-900">
-                                Edit {user.name}
-                            </h1>
+                            <PageHeader title={`Edit ${user.name}`} />
 
                             {canImpersonate && (
                                 <button
                                     type="button"
                                     onClick={() => setConfirmingLogin(true)}
-                                    className="text-sm font-medium text-brand hover:text-accent"
+                                    className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium text-brand hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                                 >
                                     Log in as
                                 </button>
@@ -146,7 +132,7 @@ export default function Edit({
                                     <span className="text-sm text-gray-900">
                                         Admin
                                     </span>
-                                    <OwnerBadge />
+                                    <StatusBadge status="owner" />
                                 </div>
                                 <InputError
                                     message={profile.errors.role}
@@ -179,7 +165,7 @@ export default function Edit({
                         )}
 
                         <div className="flex items-center gap-4">
-                            <PrimaryButton brand disabled={profile.processing}>
+                            <PrimaryButton brand processing={profile.processing}>
                                 Save
                             </PrimaryButton>
 
@@ -259,10 +245,7 @@ export default function Edit({
                                 />
                             </div>
 
-                            <PrimaryButton
-                                brand
-                                disabled={password.processing}
-                            >
+                            <PrimaryButton brand processing={password.processing}>
                                 Set password
                             </PrimaryButton>
                         </form>
@@ -303,63 +286,30 @@ export default function Edit({
                             </DangerButton>
                         </section>
                     )}
-                </div>
             </div>
 
-            <Modal
-                show={confirmingLogin}
+            <ConfirmDialog
+                open={confirmingLogin}
+                title={`Log in as ${user.name}`}
+                message={`You will be signed in as ${user.name}. Stop returns you to the users page.`}
+                confirmLabel="Log in as"
+                brand
+                processing={impersonate.processing}
                 onClose={() => setConfirmingLogin(false)}
-            >
-                <form onSubmit={confirmLoginAs} className="p-6">
-                    <h2 className="text-lg font-medium text-gray-900">
-                        Log in as {user.name}
-                    </h2>
+                onConfirm={confirmLoginAs}
+            />
 
-                    <p className="mt-2 text-sm text-gray-600">
-                        You will be signed in as {user.name}. Stop returns
-                        you to the users page.
-                    </p>
-
-                    <div className="mt-6 flex justify-end gap-3">
-                        <SecondaryButton
-                            onClick={() => setConfirmingLogin(false)}
-                        >
-                            Cancel
-                        </SecondaryButton>
-
-                        <PrimaryButton
-                            brand
-                            disabled={impersonate.processing}
-                        >
-                            Log in as
-                        </PrimaryButton>
-                    </div>
-                </form>
-            </Modal>
-
-            <Modal
-                show={confirmingDelete}
+            <ConfirmDialog
+                open={confirmingDelete}
+                title={`Delete ${user.name}`}
+                message="This removes their account and signs them out."
+                confirmLabel="Delete"
+                tone="danger"
+                brand
+                processing={remove.processing}
                 onClose={() => setConfirmingDelete(false)}
-            >
-                <form onSubmit={destroy} className="p-6">
-                    <h2 className="text-lg font-medium text-gray-900">
-                        Delete {user.name}
-                    </h2>
-                    <p className="mt-2 text-sm text-gray-600">
-                        This removes their account and signs them out.
-                    </p>
-                    <div className="mt-6 flex justify-end gap-3">
-                        <SecondaryButton
-                            onClick={() => setConfirmingDelete(false)}
-                        >
-                            Cancel
-                        </SecondaryButton>
-                        <DangerButton disabled={remove.processing}>
-                            Delete
-                        </DangerButton>
-                    </div>
-                </form>
-            </Modal>
+                onConfirm={destroy}
+            />
         </AdminLayout>
     );
 }

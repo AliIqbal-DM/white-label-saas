@@ -1,5 +1,6 @@
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
+import PageHeader from '@/Components/PageHeader';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
 import CentralLayout from '@/Layouts/CentralLayout';
@@ -17,17 +18,11 @@ export default function Edit({ tenant }) {
     };
 
     return (
-        <CentralLayout
-            header={
-                <h2 className="text-xl font-semibold leading-tight text-gray-800">
-                    Edit {tenant.name}
-                </h2>
-            }
-        >
+        <CentralLayout>
             <Head title={`Edit ${tenant.name}`} />
 
-            <div className="py-12">
-                <div className="mx-auto max-w-3xl sm:px-6 lg:px-8">
+            <div className="ui-page max-w-3xl">
+                <PageHeader title={`Edit ${tenant.name}`} description="The id and database never change." />
                     <form
                         onSubmit={submit}
                         className="space-y-6 bg-white p-6 shadow-sm sm:rounded-lg"
@@ -60,7 +55,7 @@ export default function Edit({ tenant }) {
                         </div>
 
                         <div className="flex items-center gap-4">
-                            <PrimaryButton disabled={processing}>
+                            <PrimaryButton processing={processing}>
                                 Save
                             </PrimaryButton>
 
@@ -72,7 +67,6 @@ export default function Edit({ tenant }) {
                             </Link>
                         </div>
                     </form>
-                </div>
             </div>
         </CentralLayout>
     );

@@ -1,10 +1,9 @@
 import Checkbox from '@/Components/Checkbox';
-import DangerButton from '@/Components/DangerButton';
+import ConfirmDialog from '@/Components/ConfirmDialog';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
-import Modal from '@/Components/Modal';
+import PageHeader from '@/Components/PageHeader';
 import PrimaryButton from '@/Components/PrimaryButton';
-import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
 import { useAreaRoute } from '@/lib/areaRoute';
 import { Link, useForm } from '@inertiajs/react';
@@ -37,20 +36,16 @@ export default function ContactForm({ contact = null, tags, canDelete = false })
         form.post(areaRoute('contacts.store'));
     };
 
-    const destroy = (event) => {
-        event.preventDefault();
-
+    const destroy = () => {
         remove.delete(areaRoute('contacts.destroy', contact.id));
     };
 
     return (
         <form
             onSubmit={submit}
-            className="space-y-6 bg-white p-6 shadow-sm sm:rounded-lg"
+            className="ui-card space-y-6 p-4 sm:p-6"
         >
-            <h1 className="text-xl font-semibold text-gray-900">
-                {editing ? `Edit ${contact.name}` : 'New contact'}
-            </h1>
+            <PageHeader title={editing ? `Edit ${contact.name}` : 'New contact'} />
 
             <div>
                 <InputLabel htmlFor="name" value="Name" />
@@ -126,7 +121,7 @@ export default function ContactForm({ contact = null, tags, canDelete = false })
 
             <div className="flex items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
-                    <PrimaryButton brand disabled={form.processing}>
+                    <PrimaryButton brand processing={form.processing}>
                         {editing ? 'Save contact' : 'Create contact'}
                     </PrimaryButton>
 
@@ -153,32 +148,17 @@ export default function ContactForm({ contact = null, tags, canDelete = false })
                 )}
             </div>
 
-            <Modal
-                show={confirmingDelete}
+            <ConfirmDialog
+                open={confirmingDelete}
+                title={`Delete ${contact?.name ?? 'contact'}`}
+                message="This removes the contact and its notes."
+                confirmLabel="Delete"
+                tone="danger"
+                brand
+                processing={remove.processing}
                 onClose={() => setConfirmingDelete(false)}
-            >
-                <form onSubmit={destroy} className="p-6">
-                    <h2 className="text-lg font-medium text-gray-900">
-                        Delete {contact?.name}
-                    </h2>
-
-                    <p className="mt-2 text-sm text-gray-600">
-                        This removes the contact and its notes.
-                    </p>
-
-                    <div className="mt-6 flex justify-end gap-3">
-                        <SecondaryButton
-                            onClick={() => setConfirmingDelete(false)}
-                        >
-                            Cancel
-                        </SecondaryButton>
-
-                        <DangerButton disabled={remove.processing}>
-                            Delete
-                        </DangerButton>
-                    </div>
-                </form>
-            </Modal>
+                onConfirm={destroy}
+            />
         </form>
     );
 }

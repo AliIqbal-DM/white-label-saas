@@ -1,26 +1,21 @@
+import PageHeader from '@/Components/PageHeader';
 import CentralLayout from '@/Layouts/CentralLayout';
 import { Head, usePage } from '@inertiajs/react';
+import StatusBadge from '@/Components/StatusBadge';
 
 export default function Dashboard() {
     const { auth } = usePage().props;
 
     return (
-        <CentralLayout
-            header={
-                <h2 className="text-xl font-semibold leading-tight text-gray-800">
-                    Central
-                </h2>
-            }
-        >
+        <CentralLayout>
             <Head title="Central" />
 
-            <div className="py-12">
-                <div className="mx-auto max-w-7xl sm:px-6 lg:px-8">
-                    <div className="overflow-hidden bg-white p-6 shadow-sm sm:rounded-lg">
-                        <p className="text-gray-900">{auth.user.name}</p>
-                        <p className="mt-1 text-sm text-gray-600">
-                            {auth.user.role}
-                        </p>
+            <div className="ui-page">
+                <PageHeader title="Central" description="Platform overview." />
+                <div className="ui-card p-6">
+                    <p className="text-text">{auth.user.name}</p>
+                    <div className="mt-2">
+                        <StatusBadge tone="user" label={auth.user.role} />
                     </div>
                 </div>
             </div>

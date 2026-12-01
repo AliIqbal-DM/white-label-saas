@@ -1,9 +1,12 @@
+import ConfirmDialog from '@/Components/ConfirmDialog';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
+import PageHeader from '@/Components/PageHeader';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
 import CentralLayout from '@/Layouts/CentralLayout';
+import { contrastText } from '@/lib/contrast';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
@@ -21,26 +24,6 @@ const iconPaths = {
     shield: 'M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z',
     'credit-card': 'M2.25 8.25h19.5M2.25 9h19.5m-16.5 5.25h6m-6 2.25h3m-3.75 3h15a2.25 2.25 0 0 0 2.25-2.25V6.75A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25v10.5A2.25 2.25 0 0 0 4.5 19.5Z',
 };
-
-function contrast(hex) {
-    if (!/^#[0-9A-Fa-f]{6}$/.test(hex)) {
-        return 'white';
-    }
-
-    const channel = (value) => {
-        const color = value / 255;
-
-        return color <= 0.04045 ? color / 12.92 : ((color + 0.055) / 1.055) ** 2.4;
-    };
-
-    const luminance = (0.2126 * channel(parseInt(hex.slice(1, 3), 16)))
-        + (0.7152 * channel(parseInt(hex.slice(3, 5), 16)))
-        + (0.0722 * channel(parseInt(hex.slice(5, 7), 16)));
-    const againstWhite = 1.05 / (luminance + 0.05);
-    const againstBlack = (luminance + 0.05) / 0.05;
-
-    return againstBlack >= againstWhite ? 'black' : 'white';
-}
 
 function ruleText(asset) {
     const extensions = asset.extensions.map((extension) => extension.toUpperCase()).join(', ');
@@ -93,7 +76,7 @@ export default function Branding({ tenant, branding, links, limits, icons, asset
         url: '',
     });
 
-    const textColor = contrast(identity.data.primary_color);
+    const textColor = contrastText(identity.data.primary_color);
     const sidebarFull = links.sidebar.length >= limits.sidebar;
     const footerFull = links.footer.length >= limits.footer;
     const previewLinks = [
@@ -124,17 +107,12 @@ export default function Branding({ tenant, branding, links, limits, icons, asset
     }
 
     return (
-        <CentralLayout
-            header={
-                <h2 className="text-xl font-semibold leading-tight text-gray-800">
-                    {tenant.name} branding
-                </h2>
-            }
-        >
+        <CentralLayout>
             <Head title={`${tenant.name} branding`} />
 
-            <div className="py-12">
-                <div className="mx-auto grid max-w-7xl gap-6 px-4 sm:px-6 lg:grid-cols-3 lg:px-8">
+            <div className="ui-page">
+                <PageHeader title={`${tenant.name} branding`} description="Name, colours, logo and links." />
+                <div className="grid gap-6 lg:grid-cols-3">
                     <div className="space-y-6 lg:col-span-2">
                         <nav className="flex gap-6 border-b border-gray-200">
                             <Link
@@ -231,7 +209,7 @@ export default function Branding({ tenant, branding, links, limits, icons, asset
                                 />
                             </section>
 
-                            <PrimaryButton disabled={identity.processing}>
+                            <PrimaryButton processing={identity.processing}>
                                 Save branding
                             </PrimaryButton>
                             </form>
@@ -311,6 +289,8 @@ function ColourField({ id, label, value, onChange, error }) {
 
 function AssetField({ kind, tenantId, label, rules, hasFile, preview, onPreview }) {
     const form = useForm({ file: null });
+    const remove = useForm({});
+    const [confirming, setConfirming] = useState(false);
 
     function upload(event) {
         event.preventDefault();
@@ -346,23 +326,35 @@ function AssetField({ kind, tenantId, label, rules, hasFile, preview, onPreview 
                     }}
                     className="block text-sm text-gray-700"
                 />
-                <SecondaryButton disabled={form.processing || !form.data.file}>
+                <SecondaryButton processing={form.processing} disabled={!form.data.file}>
                     Upload
                 </SecondaryButton>
                 {hasFile && (
                     <button
                         type="button"
-                        onClick={() => router.delete(
-                            route('central.tenants.branding.assets.destroy', [tenantId, kind]),
-                            { preserveScroll: true },
-                        )}
-                        className="text-sm text-red-600 hover:text-red-800"
+                        onClick={() => setConfirming(true)}
+                        className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium text-danger hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-danger"
                     >
                         Remove
                     </button>
                 )}
             </form>
             <InputError message={form.errors.file} className="mt-2" />
+            <ConfirmDialog
+                open={confirming}
+                title={`Remove the ${label.toLowerCase()}?`}
+                message="The file is deleted. You can upload another one."
+                confirmLabel="Remove"
+                tone="danger"
+                processing={remove.processing}
+                onClose={() => setConfirming(false)}
+                onConfirm={() => {
+                    remove.delete(route('central.tenants.branding.assets.destroy', [tenantId, kind]), {
+                        preserveScroll: true,
+                        onFinish: () => setConfirming(false),
+                    });
+                }}
+            />
         </div>
     );
 }
@@ -430,7 +422,7 @@ function LinkSection({ title, type, links, limit, full, icons, tenantId, form, o
                         />
                     )}
 
-                    <PrimaryButton disabled={form.processing}>Add link</PrimaryButton>
+                    <PrimaryButton processing={form.processing}>Add link</PrimaryButton>
                 </form>
             )}
         </section>
@@ -439,12 +431,14 @@ function LinkSection({ title, type, links, limit, full, icons, tenantId, form, o
 
 function LinkRow({ link, type, tenantId, icons, isFirst, isLast }) {
     const [editing, setEditing] = useState(false);
+    const [confirming, setConfirming] = useState(false);
     const form = useForm({
         type,
         label: link.label,
         url: link.url,
         icon: link.icon ?? '',
     });
+    const remove = useForm({});
 
     function save(event) {
         event.preventDefault();
@@ -492,7 +486,7 @@ function LinkRow({ link, type, tenantId, icons, isFirst, isLast }) {
                     )}
                     <InputError message={form.errors.label || form.errors.url} className="mt-2" />
                     <div className="flex gap-3">
-                        <PrimaryButton disabled={form.processing}>Save</PrimaryButton>
+                        <PrimaryButton processing={form.processing}>Save</PrimaryButton>
                         <SecondaryButton type="button" onClick={() => setEditing(false)}>
                             Cancel
                         </SecondaryButton>
@@ -519,17 +513,29 @@ function LinkRow({ link, type, tenantId, icons, isFirst, isLast }) {
                         </button>
                         <button
                             type="button"
-                            onClick={() => router.delete(
-                                route('central.tenants.branding.links.destroy', [tenantId, link.id]),
-                                { preserveScroll: true },
-                            )}
-                            className="text-red-600 hover:text-red-800"
+                            onClick={() => setConfirming(true)}
+                            className="inline-flex min-h-11 cursor-pointer items-center text-sm font-medium text-danger hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-danger"
                         >
                             Delete
                         </button>
                     </div>
                 </div>
             )}
+            <ConfirmDialog
+                open={confirming}
+                title={`Delete ${link.label}?`}
+                message="This removes the link from the workspace."
+                confirmLabel="Delete"
+                tone="danger"
+                processing={remove.processing}
+                onClose={() => setConfirming(false)}
+                onConfirm={() => {
+                    remove.delete(route('central.tenants.branding.links.destroy', [tenantId, link.id]), {
+                        preserveScroll: true,
+                        onFinish: () => setConfirming(false),
+                    });
+                }}
+            />
         </li>
     );
 }

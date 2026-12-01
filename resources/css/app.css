@@ -1,3 +1,74 @@
+/*
+ * Design tokens
+ * One system for the central app and every tenant app.
+ *
+ * Spacing (rem, 4px steps): 1 = 0.25, 2 = 0.5, 3 = 0.75, 4 = 1, 6 = 1.5,
+ * 8 = 2, 12 = 3, 16 = 4. Touch targets use 11 (2.75rem, 44px).
+ * Radius: sm 0.25rem, md 0.375rem, lg 0.5rem, xl 0.75rem.
+ * Shadow: sm for cards, md for menus, lg for dialogs.
+ * Type: xs 0.75rem, sm 0.875rem, base 1rem, lg 1.125rem, xl 1.25rem,
+ * 2xl 1.5rem, 3xl 1.875rem. Figtree is the shared sans.
+ *
+ * Semantic colours: surface, border, text, muted, danger, success, warning, info.
+ * Central uses a neutral brand (ink #0F172A, cta #0369A1) when --brand is unset.
+ * Tenant pages map primary and accent onto --brand, --accent and --brand-contrast.
+ * The root style block in the document sets those from the tenant's branding,
+ * so this file must not assign --brand or --accent itself.
+ */
+
+:root {
+    --color-surface: #ffffff;
+    --color-surface-muted: #f8fafc;
+    --color-border: #e2e8f0;
+    --color-text: #020617;
+    --color-muted: #475569;
+    --color-danger: #b91c1c;
+    --color-danger-surface: #fef2f2;
+    --color-danger-foreground: #991b1b;
+    --color-success: #15803d;
+    --color-success-surface: #f0fdf4;
+    --color-success-foreground: #166534;
+    --color-warning: #b45309;
+    --color-warning-surface: #fffbeb;
+    --color-warning-foreground: #92400e;
+    --color-info: #0369a1;
+    --color-info-surface: #f0f9ff;
+    --color-info-foreground: #075985;
+    --color-focus: #0369a1;
+    --color-neutral: #0f172a;
+    --color-cta: #0369a1;
+    --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.06);
+    --shadow-md: 0 4px 6px -1px rgb(15 23 42 / 0.08), 0 2px 4px -2px rgb(15 23 42 / 0.06);
+    --shadow-lg: 0 10px 15px -3px rgb(15 23 42 / 0.1), 0 4px 6px -4px rgb(15 23 42 / 0.08);
+    --radius-sm: 0.25rem;
+    --radius-md: 0.375rem;
+    --radius-lg: 0.5rem;
+    --radius-xl: 0.75rem;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+    body {
+        background-color: var(--color-surface-muted);
+        color: var(--color-text);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        html {
+            scroll-behavior: auto;
+        }
+    }
+}
+
+@layer components {
+    .ui-page {
+        @apply mx-auto w-full min-w-0 max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8;
+    }
+
+    .ui-card {
+        @apply overflow-hidden rounded-lg border border-border bg-surface shadow-sm;
+    }
+}

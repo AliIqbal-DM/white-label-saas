@@ -1,3 +1,4 @@
+import FlashMessages from '@/Components/FlashMessages';
 import { usePage } from '@inertiajs/react';
 import { Menu, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -5,7 +6,6 @@ import {
     BrandIcon,
     BrandLink,
     BrandMark,
-    FlashMessages,
     ImpersonationBanner,
     isCurrent,
     SkipLink,
@@ -46,7 +46,7 @@ export default function AppLayout({ children }) {
     }, [open]);
 
     return (
-        <div className="min-h-screen bg-slate-100">
+        <div className="min-h-screen overflow-x-clip bg-surface-muted">
             <SkipLink />
             {impersonation && <ImpersonationBanner impersonation={impersonation} />}
             <header className="border-b border-slate-200 bg-white">
@@ -61,7 +61,7 @@ export default function AppLayout({ children }) {
                         <UserMenu accountHref={route('tenant.app.account.edit')} />
                         <button
                             type="button"
-                            className="cursor-pointer rounded-md p-2 text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand md:hidden"
+                            className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-md text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-brand md:hidden"
                             aria-expanded={open}
                             aria-controls="app-menu"
                             aria-label={open ? 'Close menu' : 'Open menu'}

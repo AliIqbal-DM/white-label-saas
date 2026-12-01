@@ -15,10 +15,7 @@ const tabs = [
 
 export default function AuditTabs({ current }) {
     return (
-        <nav
-            aria-label="Audit sections"
-            className="flex gap-6 overflow-x-auto border-b border-gray-200"
-        >
+        <nav aria-label="Audit sections" className="flex gap-2 overflow-x-auto border-b border-border">
             {tabs.map((tab) => {
                 const active = tab.key === current;
 
@@ -28,10 +25,10 @@ export default function AuditTabs({ current }) {
                         href={route(tab.route)}
                         aria-current={active ? 'page' : undefined}
                         className={
-                            'shrink-0 cursor-pointer whitespace-nowrap border-b-2 px-1 pb-3 text-sm font-medium transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 ' +
+                            'inline-flex min-h-11 shrink-0 cursor-pointer items-center whitespace-nowrap border-b-2 px-3 text-sm font-medium transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 ' +
                             (active
-                                ? 'border-indigo-500 text-gray-900'
-                                : 'border-transparent text-gray-600 hover:text-gray-900')
+                                ? 'border-primary text-text'
+                                : 'border-transparent text-muted hover:text-text')
                         }
                     >
                         {tab.label}

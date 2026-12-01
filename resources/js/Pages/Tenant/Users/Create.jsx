@@ -1,5 +1,6 @@
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
+import PageHeader from '@/Components/PageHeader';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
 import AdminLayout from '@/Layouts/AdminLayout';
@@ -24,15 +25,12 @@ export default function Create({ roles }) {
         <AdminLayout>
             <Head title="New user" />
 
-            <div className="py-8">
-                <div className="mx-auto max-w-3xl sm:px-6 lg:px-8">
+            <div className="ui-page max-w-3xl">
                     <form
                         onSubmit={submit}
-                        className="space-y-6 bg-white p-6 shadow-sm sm:rounded-lg"
+                        className="ui-card space-y-6 p-4 sm:p-6"
                     >
-                        <h1 className="text-xl font-semibold text-gray-900">
-                            New user
-                        </h1>
+                        <PageHeader title="New user" description="They can sign in with this email and password." />
 
                         <div>
                             <InputLabel htmlFor="name" value="Name" />
@@ -132,7 +130,7 @@ export default function Create({ roles }) {
                         </div>
 
                         <div className="flex items-center gap-4">
-                            <PrimaryButton brand disabled={processing}>
+                            <PrimaryButton brand processing={processing}>
                                 Create user
                             </PrimaryButton>
 
@@ -144,7 +142,6 @@ export default function Create({ roles }) {
                             </Link>
                         </div>
                     </form>
-                </div>
             </div>
         </AdminLayout>
     );

@@ -1,14 +1,18 @@
 import Checkbox from '@/Components/Checkbox';
+import ConfirmDialog from '@/Components/ConfirmDialog';
 import CustomDomainDnsHint from '@/Components/CustomDomainDnsHint';
-import DangerButton from '@/Components/DangerButton';
-import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
-import Modal from '@/Components/Modal';
+import ListRegion from '@/Components/ListRegion';
+import PageHeader from '@/Components/PageHeader';
 import PrimaryButton from '@/Components/PrimaryButton';
+import ResponsiveTable from '@/Components/ResponsiveTable';
 import SecondaryButton from '@/Components/SecondaryButton';
+import StatusBadge from '@/Components/StatusBadge';
 import TextInput from '@/Components/TextInput';
 import CentralLayout from '@/Layouts/CentralLayout';
+import { useListState } from '@/lib/useListState';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { Star } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 export default function Show({
@@ -27,6 +31,10 @@ export default function Show({
         Boolean(errors.name),
     );
     const [confirmingOwner, setConfirmingOwner] = useState(false);
+    const [pendingPost, setPendingPost] = useState(null);
+    const [removingDomain, setRemovingDomain] = useState(null);
+    const actionForm = useForm({});
+    const removeDomainForm = useForm({});
     const userQuery = useForm({
         search: userSearch,
     });
@@ -54,12 +62,6 @@ export default function Show({
         is_primary: false,
     });
 
-    const deleteTenant = (event) => {
-        event.preventDefault();
-
-        deleteForm.delete(route('central.tenants.destroy', tenant.id));
-    };
-
     const nameError = deleteForm.errors.name || errors.name;
     const domainError = domainForm.errors.domain || errors.domain;
 
@@ -82,15 +84,15 @@ export default function Show({
         });
     };
 
-    const confirmLoginAs = (event) => {
-        event.preventDefault();
-
+    const confirmLoginAs = () => {
         // Inertia::location answers with 409 and X-Inertia-Location.
         // The client follows that as a full visit to the tenant host.
         impersonateForm.post(route('central.tenants.impersonate-owner', tenant.id));
     };
 
     const canLogInAs = abilities.impersonate && tenant.status === 'active' && owner;
+    const userList = useListState(users.length);
+    const usersFiltered = userSearch !== '';
 
     const retryProvisioning = (event) => {
         event.preventDefault();
@@ -99,86 +101,76 @@ export default function Show({
     };
 
     return (
-        <CentralLayout
-            header={
-                <div className="flex items-center justify-between gap-4">
-                    <h2 className="text-xl font-semibold leading-tight text-gray-800">
-                        {tenant.name}
-                    </h2>
-
-                    <div className="flex items-center gap-3">
-                        {auditUrl && (
-                            <Link
-                                href={auditUrl}
-                                className="text-sm font-medium text-gray-700 hover:text-gray-900"
-                            >
-                                Impersonation history
-                            </Link>
-                        )}
-
-                        {abilities.update && (
-                            <Link
-                                href={route('central.tenants.edit', tenant.id)}
-                                className="inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-xs font-semibold uppercase tracking-widest text-gray-700 shadow-sm hover:bg-gray-50"
-                            >
-                                Edit
-                            </Link>
-                        )}
-
-                        {abilities.suspend && tenant.status === 'active' && (
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    confirmPost(
-                                        `Suspend ${tenant.name}?`,
-                                        route(
-                                            'central.tenants.suspend',
-                                            tenant.id,
-                                        ),
-                                    )
-                                }
-                                className="inline-flex items-center rounded-md border border-transparent bg-amber-600 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-white hover:bg-amber-500"
-                            >
-                                Suspend
-                            </button>
-                        )}
-
-                        {abilities.reactivate &&
-                            tenant.status === 'suspended' && (
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        confirmPost(
-                                            `Reactivate ${tenant.name}?`,
-                                            route(
-                                                'central.tenants.reactivate',
-                                                tenant.id,
-                                            ),
-                                        )
-                                    }
-                                    className="inline-flex items-center rounded-md border border-transparent bg-gray-800 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-white hover:bg-gray-700"
-                                >
-                                    Reactivate
-                                </button>
-                            )}
-
-                        {abilities.delete && (
-                            <button
-                                type="button"
-                                onClick={() => setConfirmingDelete(true)}
-                                className="inline-flex items-center rounded-md border border-transparent bg-red-600 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-white hover:bg-red-500"
-                            >
-                                Delete
-                            </button>
-                        )}
-                    </div>
-                </div>
-            }
-        >
+        <CentralLayout>
             <Head title={tenant.name} />
 
-            <div className="py-12">
-                <div className="mx-auto max-w-7xl space-y-6 sm:px-6 lg:px-8">
+            <div className="ui-page">
+                <PageHeader
+                    title={tenant.name}
+                    description={tenant.id}
+                    actions={
+                        <>
+                            {auditUrl && (
+                                <Link
+                                    href={auditUrl}
+                                    className="inline-flex min-h-11 items-center text-sm font-medium text-text underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                                >
+                                    Impersonation history
+                                </Link>
+                            )}
+                            {abilities.update && (
+                                <Link
+                                    href={route('central.tenants.edit', tenant.id)}
+                                    className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border border-border bg-surface px-4 text-sm font-semibold text-text shadow-sm transition-colors duration-200 hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+                                >
+                                    Edit
+                                </Link>
+                            )}
+                            {abilities.suspend && tenant.status === 'active' && (
+                                <SecondaryButton
+                                    type="button"
+                                    onClick={() =>
+                                        setPendingPost({
+                                            title: `Suspend ${tenant.name}?`,
+                                            message: `${tenant.name} cannot be signed into until it is reactivated.`,
+                                            confirmLabel: 'Suspend',
+                                            tone: 'danger',
+                                            url: route('central.tenants.suspend', tenant.id),
+                                        })
+                                    }
+                                >
+                                    Suspend
+                                </SecondaryButton>
+                            )}
+                            {abilities.reactivate && tenant.status === 'suspended' && (
+                                <PrimaryButton
+                                    type="button"
+                                    onClick={() =>
+                                        setPendingPost({
+                                            title: `Reactivate ${tenant.name}?`,
+                                            message: `People can sign in to ${tenant.name} again.`,
+                                            confirmLabel: 'Reactivate',
+                                            tone: 'default',
+                                            url: route('central.tenants.reactivate', tenant.id),
+                                        })
+                                    }
+                                >
+                                    Reactivate
+                                </PrimaryButton>
+                            )}
+                            {abilities.delete && (
+                                <button
+                                    type="button"
+                                    onClick={() => setConfirmingDelete(true)}
+                                    className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md bg-danger px-4 text-sm font-semibold text-white transition-colors duration-200 hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2"
+                                >
+                                    Delete
+                                </button>
+                            )}
+                        </>
+                    }
+                />
+                <div className="space-y-6">
                     {tenant.status === 'failed' && (
                         <section
                             role="alert"
@@ -201,9 +193,7 @@ export default function Show({
                                         onSubmit={retryProvisioning}
                                         className="mt-4"
                                     >
-                                        <PrimaryButton
-                                            disabled={retryForm.processing}
-                                        >
+                                        <PrimaryButton processing={retryForm.processing}>
                                             Retry
                                         </PrimaryButton>
                                     </form>
@@ -226,7 +216,7 @@ export default function Show({
                         )}
                     </nav>
 
-                    <section className="overflow-hidden bg-white shadow-sm sm:rounded-lg">
+                    <section className="ui-card">
                         <dl className="divide-y divide-gray-200">
                             <Detail label="Name" value={tenant.name} />
                             <Detail label="Id" value={tenant.id} />
@@ -236,8 +226,13 @@ export default function Show({
                                 </dt>
                                 <dd className="sm:col-span-2">
                                     <StatusBadge
-                                        status={tenant.status}
-                                        step={tenant.provisioning_step}
+                                        status={tenant.status === 'provisioning' ? 'provisioning' : tenant.status}
+                                        label={tenant.status === 'provisioning' ? 'Setting up…' : undefined}
+                                        detail={
+                                            tenant.status === 'provisioning'
+                                                ? stepLabel(tenant.provisioning_step)
+                                                : undefined
+                                        }
                                     />
                                 </dd>
                             </div>
@@ -254,7 +249,7 @@ export default function Show({
                         />
                     )}
 
-                    <section className="overflow-hidden bg-white shadow-sm sm:rounded-lg">
+                    <section className="ui-card">
                         <div className="border-b border-gray-200 px-6 py-4">
                             <h3 className="text-base font-semibold text-gray-900">
                                 Domains
@@ -310,41 +305,29 @@ export default function Show({
                                     </span>
                                 </label>
 
-                                <PrimaryButton disabled={domainForm.processing}>
+                                <PrimaryButton processing={domainForm.processing}>
                                     Add domain
                                 </PrimaryButton>
                             </form>
                         )}
 
-                        <table className="min-w-full divide-y divide-gray-200 text-sm">
-                            <thead className="bg-gray-50 text-left text-xs uppercase tracking-wider text-gray-500">
-                                <tr>
-                                    <th className="px-6 py-3 font-medium">
-                                        Domain
-                                    </th>
-                                    <th className="px-6 py-3 font-medium">
-                                        Primary
-                                    </th>
-                                    {domainsEditable && (
-                                        <th className="px-6 py-3 font-medium">
-                                            Actions
-                                        </th>
-                                    )}
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-200">
-                                {tenant.domains.map((domain) => (
-                                    <tr key={domain.id}>
-                                        <td className="px-6 py-4 text-gray-900">
+                        <ResponsiveTable
+                            caption="Domains"
+                            rows={tenant.domains}
+                            rowKey={(domain) => domain.id}
+                            columns={[
+                                {
+                                    key: 'domain',
+                                    header: 'Domain',
+                                    cell: (domain) => (
+                                        <>
                                             {domain.is_primary && (
-                                                <span
-                                                    title="Primary"
+                                                <Star
+                                                    className="me-1 inline h-3.5 w-3.5 text-warning"
                                                     aria-label="Primary domain"
-                                                >
-                                                    ★{' '}
-                                                </span>
+                                                />
                                             )}
-                                            {domain.domain}
+                                            <span className="break-all">{domain.domain}</span>
                                             {!domain.is_subdomain && (
                                                 <div className="mt-1">
                                                     <CustomDomainDnsHint
@@ -353,65 +336,57 @@ export default function Show({
                                                     />
                                                 </div>
                                             )}
-                                        </td>
-                                        <td className="px-6 py-4 text-gray-700">
-                                            {domain.is_primary ? 'Yes' : 'No'}
-                                        </td>
-                                        {domainsEditable && (
-                                            <td className="space-x-3 px-6 py-4">
-                                                {!domain.is_primary && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            router.post(
-                                                                route(
-                                                                    'central.tenants.domains.primary',
-                                                                    [
-                                                                        tenant.id,
-                                                                        domain.id,
-                                                                    ],
-                                                                ),
-                                                                {},
-                                                                {
-                                                                    preserveScroll: true,
-                                                                },
-                                                            )
-                                                        }
-                                                        className="text-indigo-600 hover:text-indigo-800"
-                                                    >
-                                                        Set primary
-                                                    </button>
-                                                )}
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        router.delete(
-                                                            route(
-                                                                'central.tenants.domains.destroy',
-                                                                [
-                                                                    tenant.id,
-                                                                    domain.id,
-                                                                ],
-                                                            ),
-                                                            {
-                                                                preserveScroll: true,
-                                                            },
-                                                        )
-                                                    }
-                                                    className="text-red-600 hover:text-red-800"
-                                                >
-                                                    Remove
-                                                </button>
-                                            </td>
-                                        )}
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
+                                        </>
+                                    ),
+                                },
+                                {
+                                    key: 'primary',
+                                    header: 'Primary',
+                                    cell: (domain) => (domain.is_primary ? 'Yes' : 'No'),
+                                },
+                                ...(domainsEditable
+                                    ? [
+                                          {
+                                              key: 'actions',
+                                              header: 'Actions',
+                                              cell: (domain) => (
+                                                  <div className="flex flex-wrap gap-x-4">
+                                                      {!domain.is_primary && (
+                                                          <button
+                                                              type="button"
+                                                              onClick={() =>
+                                                                  router.post(
+                                                                      route('central.tenants.domains.primary', [
+                                                                          tenant.id,
+                                                                          domain.id,
+                                                                      ]),
+                                                                      {},
+                                                                      { preserveScroll: true },
+                                                                  )
+                                                              }
+                                                              className="inline-flex min-h-11 cursor-pointer items-center font-medium text-info hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                                                          >
+                                                              Set primary
+                                                          </button>
+                                                      )}
+                                                      <button
+                                                          type="button"
+                                                          onClick={() => setRemovingDomain(domain)}
+                                                          className="inline-flex min-h-11 cursor-pointer items-center font-medium text-danger hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-danger"
+                                                      >
+                                                          Remove
+                                                      </button>
+                                                  </div>
+                                              ),
+                                          },
+                                      ]
+                                    : []),
+                            ]}
+                        />
                     </section>
 
                     {usersReady && owner && (
-                        <section className="overflow-hidden bg-white shadow-sm sm:rounded-lg">
+                        <section className="ui-card">
                             <div className="border-b border-gray-200 px-6 py-4">
                                 <h3 className="text-base font-semibold text-gray-900">
                                     Owner
@@ -445,7 +420,7 @@ export default function Show({
                     )}
 
                     {usersReady && !owner && (
-                        <section className="overflow-hidden bg-white shadow-sm sm:rounded-lg">
+                        <section className="ui-card">
                             <div className="border-b border-gray-200 px-6 py-4">
                                 <h3 className="text-base font-semibold text-gray-900">
                                     Owner
@@ -457,7 +432,7 @@ export default function Show({
                         </section>
                     )}
 
-                    <section className="overflow-hidden bg-white shadow-sm sm:rounded-lg">
+                    <section className="ui-card">
                         <div className="border-b border-gray-200 px-6 py-4">
                             <h3 className="text-base font-semibold text-gray-900">
                                 Tenant users
@@ -474,7 +449,7 @@ export default function Show({
                         <>
                         <form
                             onSubmit={searchUsers}
-                            className="flex items-end gap-3 border-b border-gray-200 px-6 py-4"
+                            className="flex flex-col gap-3 border-b border-border px-4 py-4 sm:flex-row sm:items-end sm:px-6"
                         >
                             <div className="flex-1">
                                 <InputLabel
@@ -493,52 +468,57 @@ export default function Show({
                                     className="mt-1 block w-full"
                                 />
                             </div>
-                            <PrimaryButton disabled={userQuery.processing}>
+                            <PrimaryButton processing={userQuery.processing}>
                                 Search
                             </PrimaryButton>
                         </form>
 
-                        <table className="min-w-full divide-y divide-gray-200 text-sm">
-                            <thead className="bg-gray-50 text-left text-xs uppercase tracking-wider text-gray-500">
-                                <tr>
-                                    <th className="px-6 py-3 font-medium">
-                                        Name
-                                    </th>
-                                    <th className="px-6 py-3 font-medium">
-                                        Email
-                                    </th>
-                                    <th className="px-6 py-3 font-medium">
-                                        Role
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-200">
-                                {users.length === 0 ? (
-                                    <tr>
-                                        <td
-                                            colSpan={3}
-                                            className="px-6 py-4 text-gray-500"
-                                        >
-                                            No users match that search.
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    users.map((user) => (
-                                        <tr key={user.id}>
-                                            <td className="px-6 py-4 text-gray-900">
-                                                {user.name}
-                                            </td>
-                                            <td className="break-all px-6 py-4 text-gray-700">
-                                                {user.email}
-                                            </td>
-                                            <td className="px-6 py-4">
-                                                <UserRoleBadge role={user.role} />
-                                            </td>
-                                        </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
+                        <ListRegion
+                            status={userList.status}
+                            onRetry={userList.retry}
+                            emptyTitle={usersFiltered ? 'No users match these filters' : 'No users yet'}
+                            emptyMessage={
+                                usersFiltered
+                                    ? 'No users match that search.'
+                                    : 'Users appear here once someone is added.'
+                            }
+                            emptyAction={
+                                usersFiltered
+                                    ? {
+                                          label: 'Clear filters',
+                                          onClick: () => {
+                                              userQuery.setData('search', '');
+                                              userQuery.get(route('central.tenants.show', tenant.id), {
+                                                  preserveState: true,
+                                                  preserveScroll: true,
+                                                  replace: true,
+                                              });
+                                          },
+                                      }
+                                    : undefined
+                            }
+                        >
+                            <ResponsiveTable
+                                caption="Tenant users"
+                                rows={users}
+                                rowKey={(user) => user.id}
+                                columns={[
+                                    { key: 'name', header: 'Name', cell: (user) => user.name },
+                                    {
+                                        key: 'email',
+                                        header: 'Email',
+                                        cell: (user) => <span className="break-all">{user.email}</span>,
+                                    },
+                                    {
+                                        key: 'role',
+                                        header: 'Role',
+                                        cell: (user) => (
+                                            <StatusBadge status={user.role === 'admin' ? 'admin' : 'user'} />
+                                        ),
+                                    },
+                                ]}
+                            />
+                        </ListRegion>
                         </>
                         )}
                     </section>
@@ -552,89 +532,71 @@ export default function Show({
                 </div>
             </div>
 
-            <Modal
-                show={confirmingDelete}
+            <ConfirmDialog
+                open={confirmingDelete}
+                title={`Delete ${tenant.name}`}
+                message={
+                    <>
+                        Type <span className="font-medium text-text">{tenant.name}</span> to confirm. This drops the
+                        tenant database.
+                    </>
+                }
+                confirmLabel="Delete"
+                tone="danger"
+                requireText={tenant.name}
+                processing={deleteForm.processing}
+                error={nameError}
                 onClose={() => setConfirmingDelete(false)}
-            >
-                <form onSubmit={deleteTenant} className="p-6">
-                    <h2 className="text-lg font-medium text-gray-900">
-                        Delete {tenant.name}
-                    </h2>
+                onConfirm={(typed) => {
+                    deleteForm.transform(() => ({ name: typed }));
+                    deleteForm.delete(route('central.tenants.destroy', tenant.id));
+                }}
+            />
 
-                    <p className="mt-2 text-sm text-gray-600">
-                        Type{' '}
-                        <span className="font-medium text-gray-900">
-                            {tenant.name}
-                        </span>{' '}
-                        to confirm. This drops the tenant database.
-                    </p>
-
-                    <div className="mt-4">
-                        <InputLabel
-                            htmlFor="confirmation"
-                            value="Tenant name"
-                        />
-
-                        <TextInput
-                            id="confirmation"
-                            value={deleteForm.data.name}
-                            onChange={(event) =>
-                                deleteForm.setData('name', event.target.value)
-                            }
-                            className="mt-1 block w-full"
-                            placeholder={tenant.name}
-                            isFocused
-                        />
-
-                        <InputError message={nameError} className="mt-2" />
-                    </div>
-
-                    <div className="mt-6 flex justify-end gap-3">
-                        <SecondaryButton
-                            onClick={() => setConfirmingDelete(false)}
-                        >
-                            Cancel
-                        </SecondaryButton>
-
-                        <DangerButton disabled={deleteForm.processing}>
-                            Delete
-                        </DangerButton>
-                    </div>
-                </form>
-            </Modal>
-
-            <Modal
-                show={confirmingOwner}
+            <ConfirmDialog
+                open={confirmingOwner}
+                title={`Log in as ${owner?.name}`}
+                message={`You will open ${tenant.name} as the owner, ${owner?.name}. The link works once and expires in a minute.`}
+                confirmLabel="Log in as owner"
+                processing={impersonateForm.processing}
                 onClose={() => setConfirmingOwner(false)}
-            >
-                <form onSubmit={confirmLoginAs} className="p-6">
-                    <h2 className="text-lg font-medium text-gray-900">
-                        Log in as {owner?.name}
-                    </h2>
+                onConfirm={confirmLoginAs}
+            />
 
-                    <p className="mt-2 text-sm text-gray-600">
-                        You will open {tenant.name} as the owner, {owner?.name}.
-                        The link works once and expires in a minute.
-                    </p>
+            <ConfirmDialog
+                open={pendingPost !== null}
+                title={pendingPost?.title}
+                message={pendingPost?.message}
+                confirmLabel={pendingPost?.confirmLabel}
+                tone={pendingPost?.tone}
+                processing={actionForm.processing}
+                onClose={() => setPendingPost(null)}
+                onConfirm={() => {
+                    actionForm.post(pendingPost.url, {
+                        preserveScroll: true,
+                        onFinish: () => setPendingPost(null),
+                    });
+                }}
+            />
 
-                    <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                        <SecondaryButton
-                            type="button"
-                            onClick={() => setConfirmingOwner(false)}
-                            className="cursor-pointer justify-center"
-                        >
-                            Cancel
-                        </SecondaryButton>
-
-                        <PrimaryButton
-                            disabled={impersonateForm.processing}
-                            className="cursor-pointer justify-center"
-                        >
-                            Log in as owner
-                        </PrimaryButton>
-                    </div>
-                </form>
-            </Modal>
+            <ConfirmDialog
+                open={removingDomain !== null}
+                title={`Remove ${removingDomain?.domain ?? 'this domain'}?`}
+                message="The domain will stop serving this tenant."
+                confirmLabel="Remove"
+                tone="danger"
+                processing={removeDomainForm.processing}
+                onClose={() => setRemovingDomain(null)}
+                onConfirm={() => {
+                    removeDomainForm.delete(
+                        route('central.tenants.domains.destroy', [tenant.id, removingDomain.id]),
+                        {
+                            preserveScroll: true,
+                            onFinish: () => setRemovingDomain(null),
+                        },
+                    );
+                }}
+            />
         </CentralLayout>
     );
 }
@@ -743,18 +705,9 @@ function FirstAdminCredentials({ tenantId, credentials, canReveal, canReset }) {
         }
     }
 
-    const confirmReset = (event) => {
-        event.preventDefault();
-
-        resetForm.post(route('central.tenants.credentials.reset', tenantId), {
-            preserveScroll: true,
-            onFinish: () => setConfirmingReset(false),
-        });
-    };
-
     return (
         <>
-        <section className="overflow-hidden bg-white shadow-sm sm:rounded-lg">
+        <section className="ui-card">
             <div className="border-b border-gray-200 px-4 py-4 sm:px-6">
                 <h3 className="text-base font-semibold text-gray-900">
                     First admin credentials
@@ -875,47 +828,22 @@ function FirstAdminCredentials({ tenantId, credentials, canReveal, canReset }) {
             </div>
         </section>
 
-        <Modal
-            show={confirmingReset}
+        <ConfirmDialog
+            open={confirmingReset}
+            title="Reset the owner's password"
+            message="This generates a new password and signs the owner out. Their previous password stops working. Reveal the new one to share it."
+            confirmLabel="Reset password"
+            processing={resetForm.processing}
             onClose={() => setConfirmingReset(false)}
-        >
-            <form onSubmit={confirmReset} className="p-6">
-                <h2 className="text-lg font-medium text-gray-900">
-                    Reset the owner's password
-                </h2>
-
-                <p className="mt-2 text-sm text-gray-600">
-                    This generates a new password and signs the owner out.
-                    Their previous password stops working. Reveal the new
-                    one to share it.
-                </p>
-
-                <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                    <SecondaryButton
-                        type="button"
-                        onClick={() => setConfirmingReset(false)}
-                        className="cursor-pointer justify-center"
-                    >
-                        Cancel
-                    </SecondaryButton>
-
-                    <PrimaryButton
-                        disabled={resetForm.processing}
-                        className="cursor-pointer justify-center"
-                    >
-                        Reset password
-                    </PrimaryButton>
-                </div>
-            </form>
-        </Modal>
+            onConfirm={() => {
+                resetForm.post(route('central.tenants.credentials.reset', tenantId), {
+                    preserveScroll: true,
+                    onFinish: () => setConfirmingReset(false),
+                });
+            }}
+        />
         </>
     );
-}
-
-function confirmPost(message, url) {
-    if (confirm(message)) {
-        router.post(url);
-    }
 }
 
 function Detail({ label, value }) {
@@ -924,23 +852,6 @@ function Detail({ label, value }) {
             <dt className="text-sm font-medium text-gray-500">{label}</dt>
             <dd className="text-sm text-gray-900 sm:col-span-2">{value}</dd>
         </div>
-    );
-}
-
-function UserRoleBadge({ role }) {
-    const admin = role === 'admin';
-
-    return (
-        <span
-            className={
-                'inline-flex rounded-full px-2 py-0.5 text-xs font-medium ' +
-                (admin
-                    ? 'bg-indigo-100 text-indigo-800'
-                    : 'bg-gray-100 text-gray-700')
-            }
-        >
-            {admin ? 'Admin' : 'User'}
-        </span>
     );
 }
 
@@ -957,39 +868,4 @@ function stepLabel(step) {
     }
 
     return stepLabels[step] ?? step;
-}
-
-function StatusBadge({ status, step }) {
-    if (status === 'provisioning') {
-        return (
-            <span role="status" className="inline-flex items-center gap-2">
-                <span className="inline-flex rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-900">
-                    Setting up…
-                </span>
-                <span className="text-sm text-gray-600">{stepLabel(step)}</span>
-            </span>
-        );
-    }
-
-    const styles = {
-        active: 'bg-green-100 text-green-800',
-        suspended: 'bg-amber-100 text-amber-800',
-        failed: 'bg-red-100 text-red-800',
-    };
-    const labels = {
-        active: 'Active',
-        suspended: 'Suspended',
-        failed: 'Failed',
-    };
-
-    return (
-        <span
-            className={
-                'inline-flex rounded-full px-2 py-0.5 text-xs font-medium ' +
-                (styles[status] ?? 'bg-gray-100 text-gray-700')
-            }
-        >
-            {labels[status] ?? status}
-        </span>
-    );
 }
