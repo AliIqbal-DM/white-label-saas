@@ -39,6 +39,17 @@ class ProvisionTenantJob implements ShouldQueue
         $this->onQueue('provisioning');
     }
 
+    /**
+     * Built from the tenant id the job already holds. Horizon calls this on
+     * the central side, where no tenant is initialized.
+     *
+     * @return list<string>
+     */
+    public function tags(): array
+    {
+        return ['provisioning', 'tenant:'.$this->tenantId];
+    }
+
     public function handle(): void
     {
         try {

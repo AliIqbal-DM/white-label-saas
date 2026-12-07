@@ -64,6 +64,20 @@ class ImportContactsJob implements ShouldQueue
 
     public function __construct(public int $importId) {}
 
+    /**
+     * Horizon calls this when the job is pushed, before the worker restores
+     * any tenant. It reads the tenant that is dispatching the import, and the
+     * result is stored on the payload. No tenant means no tag, not "tenant:".
+     *
+     * @return list<string>
+     */
+    public function tags(): array
+    {
+        $tenantId = tenant('id');
+
+        return $tenantId === null ? [] : ['tenant:'.$tenantId];
+    }
+
     public function handle(): void
     {
         $import = ContactImport::query()->find($this->importId);
@@ -194,7 +208,7 @@ class ImportContactsJob implements ShouldQueue
             'phone' => $original['phone'] ?? '',
             'company' => $original['company'] ?? '',
             'is_shared' => false,
-            'tags' => $this->tags($original['tags'] ?? ''),
+            'tags' => $this->splitTagCell($original['tags'] ?? ''),
         ]);
 
         return [
@@ -210,7 +224,7 @@ class ImportContactsJob implements ShouldQueue
     /**
      * @return list<string>
      */
-    private function tags(string $cell): array
+    private function splitTagCell(string $cell): array
     {
         if (trim($cell) === '') {
             return [];
