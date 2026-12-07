@@ -32,6 +32,7 @@ Branding rows and logo files live on the central side. The tenant database holds
 
 - PHP 8.4, Laravel 11, stancl/tenancy 3.8 (one database per tenant, prefix `wl_`)
 - MySQL, Redis (cache and queue), database sessions
+- Laravel Horizon for the queue workers
 - Inertia and React (JavaScript), Tailwind, Vite
 - PHPUnit, Laravel Pint
 
@@ -93,15 +94,23 @@ npm run build
 
 If you change `DB_DATABASE` or `TENANT_DB_PREFIX` in `.env`, create the central database you named, and keep the prefix starting with `wl_`. The seeder drops and recreates only the `acme` and `globex` databases under that prefix.
 
-Run the queue worker in its own terminal. It listens to `provisioning` first, then `default`. A job's own `$tries` overrides a worker `--tries` flag, so this command does not pass one: the import job allows one try, and provisioning allows three. The worker timeout is 300 seconds, which is the import job's limit. Provisioning times out at 120 seconds on the job itself.
+Run the queue workers with Laravel Horizon in its own terminal:
 
 ```bash
-php artisan queue:work redis --queue=provisioning,default --timeout=300
+php artisan horizon
 ```
 
-That worker uses Redis database 0, which is the queue database in `.env.example`. Two checkouts pointed at the same Redis will take each other's jobs.
+`config/horizon.php` starts two supervisors. `provisioning` works only the `provisioning` queue, in its own pool, so a long CSV import never delays a new tenant. `default` works the `default` queue, where tenant jobs such as the import go. Locally each has one process. Both have a timeout of 300 seconds, the import job's limit, which stays below the queue's `retry_after` of 360. Provisioning times out at 120 seconds on the job itself. A job's own `$tries` overrides the supervisor's `tries`: the import job allows one try, and provisioning allows three.
 
-`composer run dev` starts four processes together: `php artisan serve` on port 8000, `php artisan queue:work redis --queue=provisioning,default --timeout=300`, Laravel Pail, and `npm run dev`. Use that when nothing else is serving the app. With Herd, the site is already on `platform.test`, so run the queue worker above and `npm run dev` instead. `php artisan serve` would be a second server, and the hosts below would not be it.
+Horizon and the queue use Redis database 0, which is the queue database in `.env.example`. Two checkouts pointed at the same Redis will take each other's jobs.
+
+The dashboard is at http://platform.test/horizon. It is on the central host only: a tenant host such as `acme.platform.test/horizon` returns 404. Only a super admin can open it. A guest is sent to the central login, and a support admin gets 403. This is also true when `APP_ENV=local`, where Horizon would normally let anyone in.
+
+The scheduler runs `horizon:snapshot` every five minutes for the dashboard's metrics graphs. Locally, run `php artisan schedule:work` in another terminal to get them. On a server, run `php artisan schedule:run` from cron every minute.
+
+After each deploy, run `php artisan horizon:terminate`. Horizon finishes the jobs it is running and exits, and the process monitor (Supervisor, Forge, and so on) starts it again on the new code.
+
+`composer run dev` starts four processes together: `php artisan serve` on port 8000, `php artisan horizon`, Laravel Pail, and `npm run dev`. Use that when nothing else is serving the app. With Herd, the site is already on `platform.test`, so run `php artisan horizon` and `npm run dev` instead. `php artisan serve` would be a second server, and the hosts below would not be it.
 
 `npm run dev` is the asset server while you are changing the UI. Its CORS rule allows `*.test` origins, so tenant subdomains can load it. `npm run build` writes `public/build`, which Herd then serves on `*.platform.test`.
 
@@ -149,7 +158,7 @@ Support can open tenants and impersonate. Support cannot create or change a tena
 
 ## A five minute tour
 
-Start the queue worker first (`php artisan queue:work redis --queue=provisioning,default --timeout=300`), or a new tenant stays on "Setting up…" and the import in the last step stays on "Waiting to start."
+Start Horizon first (`php artisan horizon`), or a new tenant stays on "Setting up…" and the import in the last step stays on "Waiting to start."
 
 1. Open http://platform.test/login and sign in as `admin@platform.test` / `password`.
 2. Open Tenants, then New tenant. Details: name `Northwind` (the id becomes `northwind`). Domains: a subdomain `northwind`, marked primary, which is `northwind.platform.test`. Branding: app name `Northwind`, two colours, a support email. First admin: a name and `ada@northwind.test`. No password is typed. Review, then Create tenant.
@@ -188,7 +197,7 @@ On a match, the bootstrappers run: the database connection switches to `wl_{tena
 
 Roles are columns (`central_admins.role`, `users.role`), not a separate permissions table. Policies are what allow or refuse a request.
 
-Central (`TenantPolicy`, `ImpersonationLogPolicy`, `AuditEventPolicy`):
+Central (`TenantPolicy`, `ImpersonationLogPolicy`, `AuditEventPolicy`, and the `viewHorizon` gate in `HorizonServiceProvider`):
 
 | Action | Super admin | Support |
 | --- | --- | --- |
@@ -197,6 +206,7 @@ Central (`TenantPolicy`, `ImpersonationLogPolicy`, `AuditEventPolicy`):
 | Create, update, suspend, reactivate, delete, manage domains and branding | yes | no |
 | Reveal or reset the first admin password | yes | no |
 | Read the audit log, including credential access | yes | no |
+| Open the Horizon dashboard | yes | no |
 
 Tenant (`UserPolicy`, `ContactPolicy`, `NotePolicy`, `ContactImportPolicy`):
 
@@ -252,7 +262,7 @@ The upload is stored on the local disk while tenancy is initialized, so the file
 
 `QueueTenancyBootstrapper` puts `tenant_id` on the payload. The worker initializes that tenant before `handle()` and ends tenancy before the next job. The job's tag map is an instance property, so one worker process does not reuse another tenant's tag ids. The file is deleted when the import finishes. `tries` is 1 and `timeout` is 300.
 
-The queue connection in `.env.example` is Redis. `DB_QUEUE_CONNECTION=mysql` is there for the day the driver is switched to `database`: the jobs table has to stay on the central connection, because the default connection points at the tenant database while tenancy is active. The tests that need a real queue switch to the database driver and call `queue:work --stop-when-empty` themselves. Provisioning listens on the `provisioning` queue. Each job's `$tries` overrides the worker's `--tries`.
+The queue connection in `.env.example` is Redis. `DB_QUEUE_CONNECTION=mysql` is there for the day the driver is switched to `database`: the jobs table has to stay on the central connection, because the default connection points at the tenant database while tenancy is active. The tests that need a real queue switch to the database driver and call `queue:work --stop-when-empty` themselves. Provisioning listens on the `provisioning` queue. Each job's `$tries` overrides the Horizon supervisor's `tries`. In Horizon, an import is tagged `tenant:{id}`, and provisioning is tagged `provisioning` and `tenant:{id}`, so the dashboard can filter one tenant's jobs.
 
 ## Tests
 

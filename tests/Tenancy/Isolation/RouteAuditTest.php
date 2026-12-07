@@ -24,7 +24,9 @@ class RouteAuditTest extends TenantTestCase
 
         foreach ($routes as $route) {
             $domain = $route->domain();
-            $middleware = $route->gatherMiddleware();
+            // Resolved, so middleware inside a group counts. Horizon's routes
+            // carry auth:central through its "horizon" group.
+            $middleware = Route::gatherRouteMiddleware($route);
             $name = (string) $route->getName();
             $central = $this->isCentral($name, $domain);
             $tenant = $this->isTenant($name, $middleware);
